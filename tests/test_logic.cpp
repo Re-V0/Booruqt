@@ -305,6 +305,35 @@ void testSources()
     check("philomena excludes server-side", philomena.supportsTagExclusion());
     check("danbooru stays client-side", !danbooru.supportsTagExclusion());
 
+    // e621's answer since late 2026: a bare array, "files", tags as a list.
+    const QVector<Post> now = e621.parseSearchResponse(R"([{"id": 6883182, "rating": "s",
+        "tags": ["hat", "fox"], "stats": {"score": {"up": 3, "down": 0, "total": 3}},
+        "sources": ["https://x.com/a/1"],
+        "files": {"meta": {"ext": "png", "md5": "77555aa4579739a43fb04249606645de"},
+                  "original": {"width": 3208, "height": 2450, "url": "https://static1.e621.net/data/77/55/o.png"},
+                  "preview": {"width": 335, "height": 256, "jpg": "https://static1.e621.net/data/preview/p.jpg"},
+                  "sample": {"width": 1671, "height": 850, "jpg": "https://static1.e621.net/data/sample/s.jpg"}}}])");
+    check("e621's new answer is read", now.size() == 1, QString::number(now.size()));
+    if (!now.isEmpty()) {
+        const Post &p = now.first();
+        check("with its files", p.fileUrl == QLatin1String("https://static1.e621.net/data/77/55/o.png")
+                  && p.previewUrl == QLatin1String("https://static1.e621.net/data/preview/p.jpg")
+                  && p.sampleUrl == QLatin1String("https://static1.e621.net/data/sample/s.jpg"));
+        check("its size, score, tags and extension", p.width == 3208 && p.height == 2450 && p.score == 3
+                  && p.tags == QStringList({QStringLiteral("hat"), QStringLiteral("fox")})
+                  && p.fileExtension == QLatin1String("png") && p.id == QLatin1String("6883182"));
+        check("its source and page", p.artistSourceUrl == QLatin1String("https://x.com/a/1")
+                  && p.postPageUrl == QLatin1String("https://e621.net/posts/6883182"));
+    }
+    // And the one before, still read.
+    const QVector<Post> before = e621.parseSearchResponse(R"({"posts": [{"id": 5, "rating": "e",
+        "tags": {"general": ["hat"], "species": ["fox"]}, "score": {"total": 7},
+        "file": {"width": 10, "height": 20, "url": "https://static1.e621.net/data/f.jpg"},
+        "preview": {"url": "https://static1.e621.net/data/p.jpg"}, "sample": {"url": ""}}]})");
+    check("e621's earlier answer is read too", before.size() == 1 && before.first().score == 7
+              && before.first().tags.size() == 2 && before.first().fileUrl.endsWith(QLatin1String("f.jpg"))
+              && before.first().previewUrl.endsWith(QLatin1String("p.jpg")));
+
     GelbooruSource bridged(QStringLiteral("scraped"), QStringLiteral("https://example.org"), {}, {}, {}, {},
                            QStringLiteral("http://127.0.0.1:8765"));
     check("scrape bridge stays client-side", !bridged.supportsTagExclusion());

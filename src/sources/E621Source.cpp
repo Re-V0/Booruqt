@@ -47,32 +47,68 @@ static QStringList flattenTagCategories(const QJsonObject &tagsObj)
     return all;
 }
 
+// e621 has answered in two ways. Until late 2026: {"posts": [...]}, each
+// post with "file", "preview" and "sample" ({"url": ...}), tags by category
+// and the score at the top. Since: a bare array, the files under "files"
+// ("original" with "url", "preview" and "sample" with "jpg"/"webp"), tags as
+// one list and the score under "stats". Both are read.
+static QString fileAddress(const QJsonObject &part)
+{
+    for (const char *key : {"url", "jpg", "webp"}) {
+        const QString value = part.value(QLatin1String(key)).toString();
+        if (!value.isEmpty())
+            return value;
+    }
+    return {};
+}
+
 QVector<Post> E621Source::parseSearchResponse(const QByteArray &data) const
 {
     QVector<Post> posts;
     const QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (!doc.isObject())
+    QJsonArray arr;
+    if (doc.isArray())
+        arr = doc.array();
+    else if (doc.isObject())
+        arr = doc.object().value(QStringLiteral("posts")).toArray();
+    else
         return posts;
 
-    const QJsonArray arr = doc.object().value(QStringLiteral("posts")).toArray();
     for (const QJsonValue &v : arr) {
         const QJsonObject o = v.toObject();
         Post p;
-        p.id = QString::number(o.value(QStringLiteral("id")).toInt());
+        p.id = QString::number(o.value(QStringLiteral("id")).toInteger());
         p.sourceName = m_name;
-        p.tags = flattenTagCategories(o.value(QStringLiteral("tags")).toObject());
+        const QJsonValue tags = o.value(QStringLiteral("tags"));
+        if (tags.isArray()) {
+            for (const QJsonValue &tag : tags.toArray())
+                p.tags.append(tag.toString());
+        } else {
+            p.tags = flattenTagCategories(tags.toObject());
+        }
         p.rating = o.value(QStringLiteral("rating")).toString();
-        p.score = o.value(QStringLiteral("score")).toObject().value(QStringLiteral("total")).toInt();
+        const QJsonObject stats = o.value(QStringLiteral("stats")).toObject();
+        const QJsonObject score = stats.contains(QStringLiteral("score")) ? stats.value(QStringLiteral("score")).toObject()
+                                                                          : o.value(QStringLiteral("score")).toObject();
+        p.score = score.value(QStringLiteral("total")).toInt();
 
-        const QJsonObject file = o.value(QStringLiteral("file")).toObject();
-        const QJsonObject preview = o.value(QStringLiteral("preview")).toObject();
-        const QJsonObject sample = o.value(QStringLiteral("sample")).toObject();
+        const QJsonObject files = o.value(QStringLiteral("files")).toObject();
+        const auto part = [&](const char *now, const char *before) {
+            const QJsonObject inFiles = files.value(QLatin1String(now)).toObject();
+            return inFiles.isEmpty() ? o.value(QLatin1String(before)).toObject() : inFiles;
+        };
+        const QJsonObject file = part("original", "file");
+        const QJsonObject preview = part("preview", "preview");
+        const QJsonObject sample = part("sample", "sample");
 
         p.width = file.value(QStringLiteral("width")).toInt();
         p.height = file.value(QStringLiteral("height")).toInt();
-        p.fileUrl = file.value(QStringLiteral("url")).toString();
-        p.previewUrl = preview.value(QStringLiteral("url")).toString();
-        p.sampleUrl = sample.value(QStringLiteral("url")).toString();
+        p.fileUrl = fileAddress(file);
+        p.previewUrl = fileAddress(preview);
+        p.sampleUrl = fileAddress(sample);
+        const QString ext = files.value(QStringLiteral("meta")).toObject().value(QStringLiteral("ext")).toString();
+        if (!ext.isEmpty())
+            p.fileExtension = ext;
 
         const QJsonArray sources = o.value(QStringLiteral("sources")).toArray();
         if (!sources.isEmpty())
