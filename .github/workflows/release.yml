@@ -63,6 +63,28 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Every file gets a detached signature (.sig) by the packages' key,
+      # checked against the public key in the repository before anything is
+      # published: pacman -U <address> looks for <address>.sig.
+      - name: Sign the packages
+        env:
+          SIGNING_KEY: ${{ secrets.PKG_SIGNING_KEY }}
+          SIGNING_PASSPHRASE: ${{ secrets.PKG_SIGNING_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          for file in dist/*; do
+            printf '%s' "$SIGNING_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --local-user 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7 --detach-sign --no-armor "$file"
+          done
+          rm -rf "$GNUPGHOME"
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --import packaging/re-v0-packages.asc
+          for file in dist/*.sig; do
+            gpg --batch --status-fd 1 --verify "$file" "${file%.sig}" | grep -q "VALIDSIG 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7"
+          done
+          ls -l dist
+
       # Release notes = the tagged commit's message, minus its trailers.
       # Re-running the workflow replaces the files of an existing release.
       - name: Create or update the release

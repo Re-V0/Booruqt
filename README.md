@@ -42,6 +42,16 @@ sudo pkg add blairqt-<version>-freebsd15-amd64.pkg          # FreeBSD 15 (or -fr
 flatpak install --user ./blairqt-<version>-x86_64.flatpak   # any Linux with Flatpak
 ```
 
+Arch: the packages are signed, so `pacman -U` can also take a release's
+address. Once per computer, trust the key they are signed with
+(fingerprint `8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7`):
+
+```bash
+curl -LO https://raw.githubusercontent.com/Re-V0/Booruqt/main/packaging/re-v0-packages.asc
+sudo pacman-key --add re-v0-packages.asc
+sudo pacman-key --lsign-key 8E5BE1576DAA07CFFBE4FE66BCFC9EF7CA9E68B7
+```
+
 Fedora ships FFmpeg without some patented codecs. If MP4 videos do not
 play, install the full FFmpeg from [RPM Fusion](https://rpmfusion.org):
 `sudo dnf swap ffmpeg-free ffmpeg --allowerasing`.
