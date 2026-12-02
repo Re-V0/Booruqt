@@ -3027,7 +3027,7 @@ void testSupportPrompt()
 {
     begin("Asking for support: after 50 starts, then 40 or 100 later, never after Never, not twice a month");
     QSettings().remove(QStringLiteral("support"));
-    const QDateTime day(QDate(2027, 1, 1), QTime(12, 0), QTimeZone::UTC);
+    const QDateTime day(QDate(2027, 1, 1), QTime(12, 0), QTimeZone::utc());
     auto startsUntilAsked = [](const QDateTime &now, int most) {
         for (int start = 1; start <= most; ++start) {
             if (SupportPrompt::countStart(now))
