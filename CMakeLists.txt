@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(blairqt VERSION 1.2.1 LANGUAGES CXX)
+project(blairqt VERSION 1.2.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -78,6 +78,8 @@ add_executable(blairqt
     src/FolderAccessGuard.cpp
     src/ThemeManager.h
     src/ThemeManager.cpp
+    src/SupportPrompt.h
+    src/SupportPrompt.cpp
     resources/resources.qrc
 )
 
@@ -251,6 +253,7 @@ if(BUILD_TESTING)
         src/SearchTab.cpp
         src/LibraryTab.cpp
         src/LibraryImport.cpp
+        src/SupportPrompt.cpp
         resources/resources.qrc
     )
     target_include_directories(blairqt_tests PRIVATE src)

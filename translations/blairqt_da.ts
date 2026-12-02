@@ -1141,4 +1141,32 @@ Nej - filerne bliver liggende og vises kun under &quot;(alle mapper)&quot;.</tra
         <translation>Tilføjede &quot;%1&quot; til bloklisten.</translation>
     </message>
 </context>
+<context>
+    <name>SupportPrompt</name>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="69"/>
+        <source>Wesprzyj B.LAIR_QT</source>
+        <translation>Støt B.LAIR_QT</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="70"/>
+        <source>B.LAIR_QT jest darmowy i powstaje po godzinach. Jeśli ci się podoba, możesz postawić jego autorowi kawę.</source>
+        <translation>B.LAIR_QT er gratis og laves i fritiden. Hvis du kan lide det, kan du give dets forfatter en kop kaffe.</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="74"/>
+        <source>Jasne</source>
+        <translation>Gerne</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="75"/>
+        <source>Później</source>
+        <translation>Senere</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="76"/>
+        <source>Nigdy</source>
+        <translation>Aldrig</translation>
+    </message>
+</context>
 </TS>

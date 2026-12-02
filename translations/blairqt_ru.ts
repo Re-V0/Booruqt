@@ -1141,4 +1141,32 @@ Nie - pliki zostaną w starym miejscu i będą widoczne tylko w &quot;(wszystkie
         <translation>Тег &quot;%1&quot; добавлен в чёрный список.</translation>
     </message>
 </context>
+<context>
+    <name>SupportPrompt</name>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="69"/>
+        <source>Wesprzyj B.LAIR_QT</source>
+        <translation>Поддержать B.LAIR_QT</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="70"/>
+        <source>B.LAIR_QT jest darmowy i powstaje po godzinach. Jeśli ci się podoba, możesz postawić jego autorowi kawę.</source>
+        <translation>B.LAIR_QT бесплатен и делается в свободное время. Если он вам нравится, можете угостить его автора кофе.</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="74"/>
+        <source>Jasne</source>
+        <translation>Конечно</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="75"/>
+        <source>Później</source>
+        <translation>Позже</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="76"/>
+        <source>Nigdy</source>
+        <translation>Никогда</translation>
+    </message>
+</context>
 </TS>

@@ -11,6 +11,9 @@
 #include "MainWindow.h"
 #include "ThemeManager.h"
 #include "AppInfo.h"
+#include "SupportPrompt.h"
+
+#include <QTimer>
 
 namespace {
 
@@ -41,6 +44,9 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+    // Once the window is up and has had a moment.
+    if (SupportPrompt::countStart())
+        QTimer::singleShot(4000, &window, [&window]() { SupportPrompt::answer(SupportPrompt::ask(&window)); });
 
     return app.exec();
 }

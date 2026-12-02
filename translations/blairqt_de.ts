@@ -1141,4 +1141,32 @@ Nein - die Dateien bleiben am alten Ort und sind nur unter &quot;(alle Ordner)&q
         <translation>&quot;%1&quot; zur Blacklist hinzugefügt.</translation>
     </message>
 </context>
+<context>
+    <name>SupportPrompt</name>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="69"/>
+        <source>Wesprzyj B.LAIR_QT</source>
+        <translation>B.LAIR_QT unterstützen</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="70"/>
+        <source>B.LAIR_QT jest darmowy i powstaje po godzinach. Jeśli ci się podoba, możesz postawić jego autorowi kawę.</source>
+        <translation>B.LAIR_QT ist kostenlos und entsteht in der Freizeit. Wenn er dir gefällt, kannst du seinem Autor einen Kaffee spendieren.</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="74"/>
+        <source>Jasne</source>
+        <translation>Gern</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="75"/>
+        <source>Później</source>
+        <translation>Später</translation>
+    </message>
+    <message>
+        <location filename="../src/SupportPrompt.cpp" line="76"/>
+        <source>Nigdy</source>
+        <translation>Nie</translation>
+    </message>
+</context>
 </TS>

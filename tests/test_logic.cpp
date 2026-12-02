@@ -83,6 +83,9 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include "SupportPrompt.h"
+#include <QSettings>
+#include <QTimeZone>
 #include <iostream>
 
 namespace {
@@ -3020,6 +3023,29 @@ void testLibraryTabImport()
 
 } // namespace
 
+void testSupportPrompt()
+{
+    begin("Asking for support: after 50 starts, then 40 or 100 later, never after Never, not twice a month");
+    QSettings().remove(QStringLiteral("support"));
+    const QDateTime day(QDate(2027, 1, 1), QTime(12, 0), QTimeZone::UTC);
+    auto startsUntilAsked = [](const QDateTime &now, int most) {
+        for (int start = 1; start <= most; ++start) {
+            if (SupportPrompt::countStart(now))
+                return start;
+        }
+        return 0;
+    };
+    check("the first time at the 50th start", startsUntilAsked(day, 200) == 50);
+    SupportPrompt::answer(SupportPrompt::Answer::Later, day);
+    check("\"Later\": 40 starts after, but not within a month", startsUntilAsked(day.addDays(10), 60) == 0);
+    check("and then at the next start", startsUntilAsked(day.addDays(31), 5) == 1);
+    SupportPrompt::answer(SupportPrompt::Answer::Sure, day.addDays(31));
+    check("\"Sure\": 100 starts after", startsUntilAsked(day.addDays(90), 200) == 100);
+    SupportPrompt::answer(SupportPrompt::Answer::Never, day.addDays(90));
+    check("\"Never\": never", startsUntilAsked(day.addYears(5), 500) == 0);
+    QSettings().remove(QStringLiteral("support"));
+}
+
 int main(int argc, char **argv)
 {
     // Redirects settings and app data into a throwaway location.
@@ -3036,6 +3062,7 @@ int main(int argc, char **argv)
 
     testHtmlEntities();
     testAppFiles();
+    testSupportPrompt();
     testNetworkLogRedaction();
     testBlacklist();
     testTagInput();
