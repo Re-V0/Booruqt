@@ -208,6 +208,18 @@ void testBlacklist()
           Blacklist::effectiveTags(QStringLiteral("Danbooru")).join(QLatin1Char(',')),
           QStringLiteral("spoiler,flash"));
 
+    // A list kept under the raw name, from before names were encoded: once
+    // the list is emptied, the old one must not come back in its place.
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("blacklistPerSource/Konachan.net (safe)"), QStringList{QStringLiteral("old")});
+    }
+    check("an old list under the raw name is read",
+          Blacklist::effectiveTags(QStringLiteral("Konachan.net (safe)")).contains(QStringLiteral("old")));
+    Blacklist::setTagsForSource(QStringLiteral("Konachan.net (safe)"), {});
+    check("emptied, it stays empty",
+          !Blacklist::effectiveTags(QStringLiteral("Konachan.net (safe)")).contains(QStringLiteral("old")));
+
     check("library flag defaults off", !Blacklist::appliesToLibrary());
     Blacklist::setAppliesToLibrary(true);
     check("library flag persists", Blacklist::appliesToLibrary());
@@ -317,6 +329,9 @@ void testSources()
                   "preview": {"width": 335, "height": 256, "jpg": "https://static1.e621.net/data/preview/p.jpg"},
                   "sample": {"width": 1671, "height": 850, "jpg": "https://static1.e621.net/data/sample/s.jpg"}}}])");
     check("e621's new answer is read", now.size() == 1, QString::number(now.size()));
+    const QVector<Post> plainScore = e621.parseSearchResponse(R"([{"id": 1, "stats": {"score": 7},
+        "files": {"original": {"url": "https://static1.e621.net/data/o.png"}}}])");
+    check("a score given as a number is read too", plainScore.size() == 1 && plainScore.first().score == 7);
     if (!now.isEmpty()) {
         const Post &p = now.first();
         check("with its files", p.fileUrl == QLatin1String("https://static1.e621.net/data/77/55/o.png")
@@ -502,6 +517,15 @@ void testLibraryDatabase()
         add(firstPage.first().localFilePath, firstPage.first().tags.join(QLatin1Char(' ')),
             firstPage.first().id);
     }
+
+    // Downloaded into a folder set as "/pictures/": stored with a "//".
+    add(root + QStringLiteral("//d.jpg"), QStringLiteral("double_slash"), QStringLiteral("4"));
+    check("a path stored with \"//\" is in its folder, not a subfolder",
+          db.search(QStringLiteral("double_slash"), -1, 0, root, false).size() == 1);
+    db.updatePostPath(root + QStringLiteral("/d.jpg"), root + QStringLiteral("/sub/d.jpg"));
+    equal("and moves by its clean path", db.pathForPost(QStringLiteral("Src"), QStringLiteral("4")),
+          root + QStringLiteral("/sub/d.jpg"));
+    db.removePost(root + QStringLiteral("/sub/d.jpg"));
 
     db.removePost(root + QStringLiteral("/a.jpg"));
     check("removed post is gone", db.count() == 2, QString::number(db.count()));
@@ -814,6 +838,7 @@ void testPluginSource()
     script.write(
         "import time\n"
         "def build_search_request(base_url, tags, page, per_page):\n"
+        "    print('building page', page)  # stdout: must not spoil the answer\n"
         "    time.sleep(0.6)\n"
         "    return {'url': f'{base_url}/x?q={tags}'}\n"
         "def parse_response(body, base_url):\n"
@@ -1045,6 +1070,8 @@ void testDownloads()
     }
 
     DownloadManager manager(nullptr);
+    manager.setDownloadDir(dir.path() + QStringLiteral("/"));
+    equal("a download folder set with a trailing \"/\" is kept clean", manager.downloadDir(), dir.path());
     manager.setDownloadDir(dir.path());
 
     // Runs one download and waits for its result.

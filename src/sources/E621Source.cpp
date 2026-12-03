@@ -88,9 +88,10 @@ QVector<Post> E621Source::parseSearchResponse(const QByteArray &data) const
         }
         p.rating = o.value(QStringLiteral("rating")).toString();
         const QJsonObject stats = o.value(QStringLiteral("stats")).toObject();
-        const QJsonObject score = stats.contains(QStringLiteral("score")) ? stats.value(QStringLiteral("score")).toObject()
-                                                                          : o.value(QStringLiteral("score")).toObject();
-        p.score = score.value(QStringLiteral("total")).toInt();
+        const QJsonValue score = stats.contains(QStringLiteral("score")) ? stats.value(QStringLiteral("score"))
+                                                                         : o.value(QStringLiteral("score"));
+        // {"up", "down", "total"}, or the total alone.
+        p.score = score.isObject() ? score.toObject().value(QStringLiteral("total")).toInt() : score.toInt();
 
         const QJsonObject files = o.value(QStringLiteral("files")).toObject();
         const auto part = [&](const char *now, const char *before) {

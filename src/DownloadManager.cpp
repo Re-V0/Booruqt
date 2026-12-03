@@ -54,7 +54,10 @@ DownloadManager::DownloadManager(LibraryDatabase *library, QObject *parent)
 
 void DownloadManager::setDownloadDir(const QString &dir)
 {
-    m_downloadDir = dir;
+    // Cleaned: a setting written as "/pictures/" would otherwise give every
+    // file a "//" in its path, and paths that differ from the same folder's
+    // as the library compares them.
+    m_downloadDir = dir.isEmpty() ? dir : QDir::cleanPath(dir);
     // Setting it is itself the explicit-consent action; auto-grant.
     FolderAccessGuard::addAllowedFolder(dir);
 }
@@ -81,7 +84,7 @@ QString DownloadManager::targetFilePath(const Post &post) const
     const QString safeSource = QString(post.sourceName).replace(unsafe, QStringLiteral("_"));
     const QString safeId = QString(post.id).replace(unsafe, QStringLiteral("_"));
     const QString fileName = QStringLiteral("%1_%2.%3").arg(safeSource, safeId, ext);
-    return m_downloadDir + QLatin1Char('/') + fileName;
+    return QDir(m_downloadDir).filePath(fileName);
 }
 
 void DownloadManager::download(const Post &post)

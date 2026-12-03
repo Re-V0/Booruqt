@@ -80,9 +80,10 @@ void setTagsForSource(const QString &sourceName, const QStringList &tags)
         return;
     QSettings settings;
     settings.beginGroup(QLatin1String(kSourceGroup));
-    // Drop a pre-encoding entry, but only when the raw name is a plain key:
-    // remove() on a name containing "/" would wipe a whole settings group.
-    if (sourceName == sourceKey(sourceName))
+    // Drop a pre-encoding entry, which tagsForSource() would fall back to -
+    // but not for a name with a separator: remove() on "a/b" would wipe a
+    // whole settings group. A name with spaces or brackets is a plain key.
+    if (!sourceName.contains(QLatin1Char('/')) && !sourceName.contains(QLatin1Char('\\')))
         settings.remove(sourceName);
     const QStringList cleaned = normalize(tags);
     if (cleaned.isEmpty())

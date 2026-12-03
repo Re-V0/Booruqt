@@ -52,6 +52,8 @@ def load_plugin(path):
 
 
 def main():
+    """The plugin's answer. Whatever the plugin itself prints goes to stderr
+    (the network log): stdout carries the answer alone, as JSON."""
     if len(sys.argv) != 3:
         print("usage: plugin_runner.py <script.py> <build_request|parse_response|capabilities>",
               file=sys.stderr)
@@ -75,12 +77,15 @@ def main():
     else:
         raise ValueError(f"unknown mode: {mode}")
 
-    print(json.dumps(result))
+    return result
 
 
 if __name__ == "__main__":
+    answer = sys.stdout
+    sys.stdout = sys.stderr  # a print() in the plugin must not spoil the JSON
     try:
-        main()
+        result = main()
     except Exception:
         traceback.print_exc()
         sys.exit(1)
+    print(json.dumps(result), file=answer)

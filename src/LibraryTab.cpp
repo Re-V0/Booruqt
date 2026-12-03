@@ -782,7 +782,7 @@ void LibraryTab::deleteCurrentLibraryFolder()
         return; // guards against the "all"/root sentinel selections
 
     const QString downloadDir = m_downloadManager->downloadDir();
-    const QString folderPath = downloadDir + QLatin1Char('/') + folderName;
+    const QString folderPath = QDir(downloadDir).filePath(folderName);
     if (!FolderAccessGuard::isAllowed(folderPath)) {
         QMessageBox::warning(this, tr("Usuń folder"), tr("Ta lokalizacja jest poza dozwolonym zakresem dostępu."));
         return;
@@ -821,8 +821,8 @@ void LibraryTab::deleteCurrentLibraryFolder()
 
     int skipped = 0;
     for (const QString &fileName : visibleFiles) {
-        const QString oldPath = folderPath + QLatin1Char('/') + fileName;
-        const QString newPath = downloadDir + QLatin1Char('/') + fileName;
+        const QString oldPath = QDir(folderPath).filePath(fileName);
+        const QString newPath = QDir(downloadDir).filePath(fileName);
         if (QFile::exists(newPath)) {
             ++skipped; // leave it behind rather than clobber/lose it silently
             continue;
@@ -884,7 +884,7 @@ void LibraryTab::moveSelectedLibraryItems(const QString &targetFolderName)
         return;
 
     const QString downloadDir = m_downloadManager->downloadDir();
-    const QString targetDir = targetFolderName.isEmpty() ? downloadDir : downloadDir + QLatin1Char('/') + targetFolderName;
+    const QString targetDir = targetFolderName.isEmpty() ? downloadDir : QDir(downloadDir).filePath(targetFolderName);
     if (!FolderAccessGuard::isAllowed(targetDir)) {
         m_libraryStatusLabel->setText(tr("Ta lokalizacja jest poza dozwolonym zakresem dostępu."));
         return;
@@ -899,8 +899,9 @@ void LibraryTab::moveSelectedLibraryItems(const QString &targetFolderName)
             continue;
 
         const QFileInfo fi(post.localFilePath);
-        const QString newPath = targetDir + QLatin1Char('/') + fi.fileName();
-        if (newPath == post.localFilePath)
+        const QString newPath = QDir(targetDir).filePath(fi.fileName());
+        // Compared cleaned: a stored path may carry a "//".
+        if (QDir::cleanPath(newPath) == QDir::cleanPath(post.localFilePath))
             continue; // already there
 
         if (QFile::exists(newPath)) {

@@ -319,10 +319,14 @@ QVector<Post> LibraryDatabase::search(const QString &tagQuery, int limit, qint64
     }
     if (!dirPrefix.isEmpty()) {
         // substr() instead of LIKE: LIKE ignores ASCII case, and on Linux
-        // "Art/" and "art/" are different folders.
-        where << QStringLiteral("substr(posts.file_path, 1, length(:dir_a)) = :dir_b");
-        if (!includeSubdirs)
-            where << QStringLiteral("instr(substr(posts.file_path, length(:dir_c) + 1), '/') = 0");
+        // "Art/" and "art/" are different folders. Both sides without "//":
+        // files downloaded into a folder set as "/pictures/" were stored so.
+        where << QStringLiteral("substr(replace(posts.file_path, '//', '/'), 1, length(replace(:dir_a, '//', '/')))"
+                                " = replace(:dir_b, '//', '/')");
+        if (!includeSubdirs) {
+            where << QStringLiteral("instr(substr(replace(posts.file_path, '//', '/'),"
+                                    " length(replace(:dir_c, '//', '/')) + 1), '/') = 0");
+        }
     }
 
     // CROSS JOIN fixes the order of the two tables: SQLite would otherwise be
@@ -461,17 +465,37 @@ void LibraryDatabase::removePost(const QString &filePath)
     m_db.commit();
 }
 
+bool LibraryDatabase::movePath(const QString &oldPath, const QString &newPath)
+{
+    // post_tags is keyed by row id, which a path change keeps.
+    QSqlQuery exact(m_db);
+    exact.prepare(QStringLiteral("UPDATE posts SET file_path = :new_path WHERE file_path = :old_path"));
+    exact.bindValue(QStringLiteral(":new_path"), newPath);
+    exact.bindValue(QStringLiteral(":old_path"), oldPath);
+    if (!exact.exec()) {
+        qWarning() << "LibraryDatabase: update path failed:" << exact.lastError().text();
+        return false;
+    }
+    if (exact.numRowsAffected() > 0)
+        return true;
+    // The path as the caller built it may differ in a "//" from the one
+    // stored (a download folder once set as "/pictures/").
+    QSqlQuery loose(m_db);
+    loose.prepare(QStringLiteral("UPDATE posts SET file_path = :new_path"
+                                 " WHERE replace(file_path, '//', '/') = replace(:old_path, '//', '/')"));
+    loose.bindValue(QStringLiteral(":new_path"), newPath);
+    loose.bindValue(QStringLiteral(":old_path"), oldPath);
+    if (!loose.exec())
+        qWarning() << "LibraryDatabase: update path failed:" << loose.lastError().text();
+    // Not fatal: the same file indexed twice leaves the second row as it was.
+    return true;
+}
+
 void LibraryDatabase::updatePostPath(const QString &oldPath, const QString &newPath)
 {
     if (!m_db.isOpen())
         return;
-    // post_tags is keyed by row id, which a path change keeps.
-    QSqlQuery q(m_db);
-    q.prepare(QStringLiteral("UPDATE posts SET file_path = :new_path WHERE file_path = :old_path"));
-    q.bindValue(QStringLiteral(":new_path"), newPath);
-    q.bindValue(QStringLiteral(":old_path"), oldPath);
-    if (!q.exec())
-        qWarning() << "LibraryDatabase: update path failed:" << q.lastError().text();
+    movePath(oldPath, newPath);
 }
 
 void LibraryDatabase::updatePostPaths(const QVector<QPair<QString, QString>> &moves)
@@ -483,13 +507,8 @@ void LibraryDatabase::updatePostPaths(const QVector<QPair<QString, QString>> &mo
         return;
     }
 
-    QSqlQuery q(m_db);
-    q.prepare(QStringLiteral("UPDATE posts SET file_path = :new_path WHERE file_path = :old_path"));
     for (const QPair<QString, QString> &move : moves) {
-        q.bindValue(QStringLiteral(":old_path"), move.first);
-        q.bindValue(QStringLiteral(":new_path"), move.second);
-        if (!q.exec()) {
-            qWarning() << "LibraryDatabase: update path failed:" << q.lastError().text();
+        if (!movePath(move.first, move.second)) {
             m_db.rollback();
             return;
         }
