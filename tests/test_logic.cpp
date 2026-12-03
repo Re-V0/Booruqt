@@ -47,6 +47,8 @@
 #include <QDialog>
 #include <QImage>
 #include <QInputDialog>
+#include <QLineEdit>
+#include <QDialogButtonBox>
 #include <QMimeData>
 #include <QDropEvent>
 #include <QItemSelectionModel>
@@ -3048,6 +3050,169 @@ void testLibraryTabImport()
     check("text dragged over the grid is not accepted", !textEnter.isAccepted());
 }
 
+// Answers the windows the code under test opens, in order: each step gets
+// the active modal window and says whether it handled it.
+class ModalScript : public QObject {
+public:
+    using Step = std::function<bool(QWidget *)>;
+    explicit ModalScript(QList<Step> steps) : m_steps(std::move(steps))
+    {
+        m_timer.setInterval(20);
+        connect(&m_timer, &QTimer::timeout, this, [this]() {
+            QWidget *modal = QApplication::activeModalWidget();
+            if (!modal || m_steps.isEmpty())
+                return;
+            if (m_steps.first()(modal)) {
+                m_steps.removeFirst();
+                ++done;
+            }
+        });
+        m_timer.start();
+    }
+    int done = 0;
+
+private:
+    QList<Step> m_steps;
+    QTimer m_timer;
+};
+
+ModalScript::Step answerBox(QMessageBox::StandardButton button, QString *text = nullptr)
+{
+    return [button, text](QWidget *modal) {
+        auto *box = qobject_cast<QMessageBox *>(modal);
+        if (!box || !box->button(button))
+            return false;
+        if (text)
+            *text = box->text();
+        box->button(button)->click();
+        return true;
+    };
+}
+
+ModalScript::Step typeFolder(const QString &path, bool *ok = nullptr)
+{
+    return [path, ok](QWidget *modal) {
+        if (modal->objectName() != QLatin1String("downloadDirDialog"))
+            return false;
+        auto *edit = modal->findChild<QLineEdit *>(QStringLiteral("downloadDirEdit"));
+        auto *buttons = modal->findChild<QDialogButtonBox *>();
+        if (!edit || !buttons)
+            return false;
+        edit->setText(path);
+        if (ok)
+            *ok = true;
+        // Queued: the click may open a message box, which would otherwise
+        // run its event loop inside this step.
+        QMetaObject::invokeMethod(buttons->button(QDialogButtonBox::Ok), "click", Qt::QueuedConnection);
+        return true;
+    };
+}
+
+void testDownloadDirChange()
+{
+    begin("Library: a download folder typed in, and files moved there by hand");
+
+    QTemporaryDir root;
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    QFile::remove(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                  + QStringLiteral("/library.sqlite3"));
+    LibraryDatabase db;
+    if (!root.isValid() || !db.isOpen()) {
+        check("temporary directory and database", false);
+        return;
+    }
+    Blacklist::setAppliesToLibrary(false);
+    const QString oldDir = root.filePath(QStringLiteral("old"));
+    const QString handDir = root.filePath(QStringLiteral("moved_by_hand"));
+    QDir().mkpath(oldDir + QStringLiteral("/sub"));
+    QDir().mkpath(handDir + QStringLiteral("/sub"));
+    DownloadManager downloads(&db);
+    downloads.setDownloadDir(oldDir);
+
+    // Three files of the library; the first stored the way a folder set
+    // with a trailing slash wrote it.
+    const auto add = [&db](const QString &storedPath, const QString &realPath, const QString &id) {
+        writeFile(realPath, pngOfSize(16, 16));
+        Post post;
+        post.id = id;
+        post.sourceName = QStringLiteral("Src");
+        post.tags = QStringList{QStringLiteral("tag_") + id};
+        db.addOrUpdatePost(post, storedPath);
+    };
+    add(oldDir + QStringLiteral("//a.png"), oldDir + QStringLiteral("/a.png"), QStringLiteral("1"));
+    add(oldDir + QStringLiteral("/sub/b.png"), oldDir + QStringLiteral("/sub/b.png"), QStringLiteral("2"));
+    add(oldDir + QStringLiteral("/c.png"), oldDir + QStringLiteral("/c.png"), QStringLiteral("3"));
+
+    LibraryTab tab(&db, &downloads);
+    auto *status = tab.findChild<QLabel *>(QStringLiteral("libraryStatusLabel"));
+    tab.resize(900, 700);
+    tab.show();
+    tab.refreshLibraryFolderTreeRoot();
+    tab.start();
+
+    // a and b moved in a file manager; c left behind.
+    QFile::rename(oldDir + QStringLiteral("/a.png"), handDir + QStringLiteral("/a.png"));
+    QFile::rename(oldDir + QStringLiteral("/sub/b.png"), handDir + QStringLiteral("/sub/b.png"));
+    QString question;
+    {
+        ModalScript script({answerBox(QMessageBox::No, &question)});
+        tab.changeDownloadDir(handDir);
+        check("it asks only about the file still in the old folder", script.done == 1
+                  && question.contains(QStringLiteral(" 1 plik")), question);
+    }
+    equal("the moved files are linked again", db.pathForPost(QStringLiteral("Src"), QStringLiteral("1")),
+          handDir + QStringLiteral("/a.png"));
+    equal("in their subfolder too", db.pathForPost(QStringLiteral("Src"), QStringLiteral("2")),
+          handDir + QStringLiteral("/sub/b.png"));
+    equal("the one left behind keeps its place", db.pathForPost(QStringLiteral("Src"), QStringLiteral("3")),
+          oldDir + QStringLiteral("/c.png"));
+    check("the status says so", status->text().contains(QStringLiteral("Podpięto 2 ")), status->text());
+    equal("the folder is the new one", downloads.downloadDir(), handDir);
+    equal("and saved", QSettings().value(QStringLiteral("downloadDir")).toString(), handDir);
+
+    // Typing a folder: a relative path is refused and can be corrected; a
+    // folder that does not exist is created on request; quotes pasted from
+    // a file manager do not matter.
+    const QString typed = root.filePath(QStringLiteral("typed in/library"));
+    bool firstTyped = false;
+    bool secondTyped = false;
+    QString warning;
+    QString create;
+    QString move;
+    {
+        ModalScript script({typeFolder(QStringLiteral("relative/folder"), &firstTyped),
+                            answerBox(QMessageBox::Ok, &warning),
+                            typeFolder(QLatin1Char('"') + QDir::toNativeSeparators(typed) + QStringLiteral("\" "), &secondTyped),
+                            answerBox(QMessageBox::Yes, &create),
+                            answerBox(QMessageBox::Yes, &move)});
+        // c still lies in the old folder: back to it first, so that it is
+        // in the download folder being left.
+        downloads.setDownloadDir(oldDir);
+        tab.chooseDownloadDir();
+        check("the folder can be typed in", firstTyped && secondTyped);
+        check("a relative path is refused", warning.contains(QStringLiteral("pełną ścieżkę")), warning);
+        check("a missing folder is offered to be created", create.contains(QStringLiteral("nie istnieje")), create);
+        check("and the library offered to move along", move.contains(QStringLiteral("Przenieść")), move);
+    }
+    check("the typed folder was created", QFileInfo(typed).isDir());
+    equal("and is the download folder", downloads.downloadDir(), typed);
+    equal("the file left behind moved there", db.pathForPost(QStringLiteral("Src"), QStringLiteral("3")),
+          typed + QStringLiteral("/c.png"));
+    check("on disk too", QFile::exists(typed + QStringLiteral("/c.png")) && !QFile::exists(oldDir + QStringLiteral("/c.png")));
+
+    // Cancel changes nothing.
+    {
+        ModalScript script({[](QWidget *modal) {
+            if (modal->objectName() != QLatin1String("downloadDirDialog"))
+                return false;
+            QMetaObject::invokeMethod(modal, "reject", Qt::QueuedConnection);
+            return true;
+        }});
+        tab.chooseDownloadDir();
+    }
+    equal("Cancel keeps the folder", downloads.downloadDir(), typed);
+}
+
 } // namespace
 
 void testSupportPrompt()
@@ -3125,6 +3290,7 @@ int main(int argc, char **argv)
     testLibraryTab();
     testLibraryImport();
     testLibraryTabImport();
+    testDownloadDirChange();
     // Last: it changes the application palette.
     testTheme();
 

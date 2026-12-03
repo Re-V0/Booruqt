@@ -372,6 +372,41 @@
 <context>
     <name>LibraryTab</name>
     <message>
+        <location filename="../src/LibraryTab.cpp" line="408"/>
+        <source>Główny folder biblioteki - tu trafiają pobrane pliki:</source>
+        <translation>Главная папка библиотеки - сюда попадают загрузки:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="422"/>
+        <source>Przeglądaj...</source>
+        <translation>Обзор...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="443"/>
+        <source>Podaj pełną ścieżkę folderu, na przykład %1.</source>
+        <translation>Укажите полный путь к папке, например %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="450"/>
+        <source>%1 to plik, nie folder.</source>
+        <translation>%1 - это файл, а не папка.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="405"/>
+        <source>Folder %1 nie istnieje. Utworzyć go?</source>
+        <translation>Папка %1 не существует. Создать её?</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="461"/>
+        <source>Nie można utworzyć folderu %1.</source>
+        <translation>Не удаётся создать папку %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="533"/>
+        <source>Podpięto %1 plik(ów) biblioteki, które już były w nowym folderze.</source>
+        <translation>Привязано файлов библиотеки, уже лежавших в новой папке: %1.</translation>
+    </message>
+    <message>
         <location filename="../src/LibraryTab.cpp" line="305"/>
         <source>Importuj pliki...</source>
         <translation>Импортировать файлы...</translation>

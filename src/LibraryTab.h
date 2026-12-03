@@ -71,8 +71,13 @@ public slots:
     // else the next time the tab is shown, so that a selection the user is
     // working with is not thrown away under their hands.
     void noteLibraryChanged();
-    // Asks for a new download folder and offers to move the library there.
+    // Asks for a new download folder - typed in, or picked with "Browse..."
+    // - and offers to move the library there.
     void chooseDownloadDir();
+    // Makes dir the download folder. Library files already found in it (moved
+    // there by hand) are linked to again; for those still in the old folder
+    // it offers to move them along.
+    void changeDownloadDir(const QString &dir);
 
 signals:
     // The user moved this tab's thumbnail size slider.

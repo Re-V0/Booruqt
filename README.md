@@ -100,8 +100,8 @@ Gentoo — drop the ebuild into a local overlay:
 
 ```bash
 mkdir -p /var/db/repos/local/media-gfx/blairqt
-cp blairqt-1.2.3.ebuild /var/db/repos/local/media-gfx/blairqt/
-ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.3.ebuild manifest
+cp blairqt-1.2.4.ebuild /var/db/repos/local/media-gfx/blairqt/
+ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.4.ebuild manifest
 emerge -av media-gfx/blairqt
 ```
 
@@ -190,7 +190,9 @@ because why not — txt is cheap.
 
 **Import files...**, or files and folders dropped on the grid, copy
 pictures from elsewhere into the chosen folder, with any tags you type in.
-The same file twice is noticed by its content.
+The same file twice is noticed by its content. The folder itself is typed
+in or browsed to in **Settings → Library → Download folder...**; files you
+moved there by hand are picked up again.
 
 Search the library by tag, filter by folder, with or without subfolders.
 Tags match whole, ignoring case: `solo` does not find `solo_focus`. Zoom opens

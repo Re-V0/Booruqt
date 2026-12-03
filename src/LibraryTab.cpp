@@ -24,6 +24,8 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
 #include <QDragEnterEvent>
@@ -40,6 +42,7 @@
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
 #include <QMimeData>
@@ -68,6 +71,22 @@ constexpr int kLibraryPageSize = 300;
 constexpr int kTagSuggestDelayMs = 120;
 // Downloads of one batch finish one after another; the list is read once.
 constexpr int kLibraryRefreshDelayMs = 500;
+
+// A path as typed: "~" is the home folder, surrounding spaces and quotes
+// (pasted from a file manager) go.
+QString expandedPath(const QString &typed)
+{
+    QString path = typed.trimmed();
+    if (path.size() >= 2 && ((path.startsWith(QLatin1Char('"')) && path.endsWith(QLatin1Char('"')))
+                             || (path.startsWith(QLatin1Char('\'')) && path.endsWith(QLatin1Char('\''))))) {
+        path = path.mid(1, path.size() - 2).trimmed();
+    }
+    if (path == QStringLiteral("~"))
+        path = QDir::homePath();
+    else if (path.startsWith(QStringLiteral("~/")))
+        path = QDir::homePath() + path.mid(1);
+    return path.isEmpty() ? path : QDir::cleanPath(QDir::fromNativeSeparators(path));
+}
 
 // rename() fails across filesystems; falls back to copy + remove.
 bool moveFile(const QString &from, const QString &to)
@@ -381,8 +400,81 @@ void LibraryTab::buildUi()
 
 void LibraryTab::chooseDownloadDir()
 {
+    QDialog dialog(this);
+    dialog.setObjectName(QStringLiteral("downloadDirDialog"));
+    dialog.setWindowTitle(tr("Folder pobierania"));
+    dialog.resize(560, 0);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *label = new QLabel(tr("Główny folder biblioteki - tu trafiają pobrane pliki:"), &dialog);
+    layout->addWidget(label);
+
+    auto *row = new QHBoxLayout();
+    auto *edit = new QLineEdit(QDir::toNativeSeparators(m_downloadManager->downloadDir()), &dialog);
+    edit->setObjectName(QStringLiteral("downloadDirEdit"));
+    edit->setClearButtonEnabled(true);
+    // Folders are suggested while typing.
+    auto *folders = new QFileSystemModel(&dialog);
+    folders->setFilter(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Drives);
+    folders->setRootPath(QString());
+    auto *completer = new QCompleter(folders, &dialog);
+    completer->setCompletionMode(QCompleter::PopupCompletion);
+    edit->setCompleter(completer);
+    auto *browse = new QPushButton(tr("Przeglądaj..."), &dialog);
+    row->addWidget(edit, 1);
+    row->addWidget(browse);
+    layout->addLayout(row);
+    label->setBuddy(edit);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+
+    connect(browse, &QPushButton::clicked, &dialog, [&dialog, edit]() {
+        const QString picked = QFileDialog::getExistingDirectory(&dialog, tr("Folder pobierania"),
+                                                                 expandedPath(edit->text()));
+        if (!picked.isEmpty())
+            edit->setText(QDir::toNativeSeparators(picked));
+    });
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    // Checked before the dialog closes, so a mistyped path can be corrected.
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&dialog, edit]() {
+        const QString path = expandedPath(edit->text());
+        if (path.isEmpty() || !QDir::isAbsolutePath(path)) {
+            QMessageBox::warning(&dialog, tr("Folder pobierania"),
+                tr("Podaj pełną ścieżkę folderu, na przykład %1.")
+                    .arg(QDir::toNativeSeparators(QDir::homePath() + QStringLiteral("/Pictures/blairqt"))));
+            return;
+        }
+        const QFileInfo info(path);
+        if (info.exists() && !info.isDir()) {
+            QMessageBox::warning(&dialog, tr("Folder pobierania"),
+                tr("%1 to plik, nie folder.").arg(QDir::toNativeSeparators(path)));
+            return;
+        }
+        if (!info.exists()) {
+            if (QMessageBox::question(&dialog, tr("Folder pobierania"),
+                    tr("Folder %1 nie istnieje. Utworzyć go?").arg(QDir::toNativeSeparators(path)),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes) {
+                return;
+            }
+            if (!QDir().mkpath(path)) {
+                QMessageBox::warning(&dialog, tr("Folder pobierania"),
+                    tr("Nie można utworzyć folderu %1.").arg(QDir::toNativeSeparators(path)));
+                return;
+            }
+        }
+        edit->setText(QDir::toNativeSeparators(path));
+        dialog.accept();
+    });
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    changeDownloadDir(expandedPath(edit->text()));
+}
+
+void LibraryTab::changeDownloadDir(const QString &newDir)
+{
     const QString oldDir = m_downloadManager->downloadDir();
-    const QString dir = QFileDialog::getExistingDirectory(this, tr("Folder pobierania"), oldDir);
+    const QString dir = QDir::cleanPath(newDir);
     if (dir.isEmpty())
         return;
 
@@ -394,9 +486,27 @@ void LibraryTab::chooseDownloadDir()
         && (newCanonical.startsWith(oldCanonical + QLatin1Char('/'))
             || oldCanonical.startsWith(newCanonical + QLatin1Char('/')));
 
+    // The library's files of the old folder: still there (they can be moved
+    // along), or already in the new one, at the same place under it (moved
+    // by hand: only their entries need the new path).
     QVector<Post> oldPosts;
-    if (!sameDir && !nested && m_library && m_library->isOpen())
-        oldPosts = m_library->search(QString(), -1, 0, oldDir, /*includeSubdirs=*/true);
+    QVector<QPair<QString, QString>> foundMoved;
+    if (!sameDir && m_library && m_library->isOpen()) {
+        const QDir oldRoot(oldDir);
+        const QDir newRoot(dir);
+        const QVector<Post> indexed = m_library->search(QString(), -1, 0, oldDir, /*includeSubdirs=*/true);
+        for (const Post &post : indexed) {
+            if (QFile::exists(post.localFilePath)) {
+                oldPosts.append(post);
+                continue;
+            }
+            const QString there = newRoot.filePath(oldRoot.relativeFilePath(QDir::cleanPath(post.localFilePath)));
+            if (QFile::exists(there))
+                foundMoved.append({post.localFilePath, there});
+        }
+    }
+    if (nested)
+        oldPosts.clear();
 
     if (nested) {
         QMessageBox::information(this, tr("Folder pobierania"),
@@ -417,13 +527,19 @@ void LibraryTab::chooseDownloadDir()
     QSettings settings;
     settings.setValue(QStringLiteral("downloadDir"), dir);
 
-    const QString relocateMessage = moveLibrary ? relocateLibrary(oldDir, dir, oldPosts) : QString();
+    QStringList messages;
+    if (!foundMoved.isEmpty()) {
+        m_library->updatePostPaths(foundMoved);
+        messages.append(tr("Podpięto %1 plik(ów) biblioteki, które już były w nowym folderze.").arg(foundMoved.size()));
+    }
+    if (moveLibrary)
+        messages.append(relocateLibrary(oldDir, dir, oldPosts));
 
     refreshLibraryFolderTreeRoot();
     populateLibraryFolders();
     searchLibrary();
-    if (!relocateMessage.isEmpty())
-        m_libraryStatusLabel->setText(relocateMessage);
+    if (!messages.isEmpty())
+        m_libraryStatusLabel->setText(messages.join(QLatin1Char(' ')));
 }
 
 QString LibraryTab::relocateLibrary(const QString &oldDir, const QString &newDir, const QVector<Post> &posts)

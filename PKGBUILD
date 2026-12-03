@@ -1,6 +1,6 @@
 # Maintainer: re-v0
 pkgname=blairqt
-pkgver=1.2.3
+pkgver=1.2.4
 pkgrel=1
 pkgdesc="Native Qt6 booru gallery client - browse, download and locally index booru-style image boards"
 arch=('x86_64')

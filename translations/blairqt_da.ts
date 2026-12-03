@@ -372,6 +372,41 @@
 <context>
     <name>LibraryTab</name>
     <message>
+        <location filename="../src/LibraryTab.cpp" line="408"/>
+        <source>Główny folder biblioteki - tu trafiają pobrane pliki:</source>
+        <translation>Bibliotekets hovedmappe - her havner downloads:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="422"/>
+        <source>Przeglądaj...</source>
+        <translation>Gennemse...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="443"/>
+        <source>Podaj pełną ścieżkę folderu, na przykład %1.</source>
+        <translation>Angiv mappens fulde sti, for eksempel %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="450"/>
+        <source>%1 to plik, nie folder.</source>
+        <translation>%1 er en fil, ikke en mappe.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="405"/>
+        <source>Folder %1 nie istnieje. Utworzyć go?</source>
+        <translation>Mappen %1 findes ikke. Opret den?</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="461"/>
+        <source>Nie można utworzyć folderu %1.</source>
+        <translation>Mappen %1 kan ikke oprettes.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="533"/>
+        <source>Podpięto %1 plik(ów) biblioteki, które już były w nowym folderze.</source>
+        <translation>Tilknyttede %1 biblioteksfil(er), der allerede lå i den nye mappe.</translation>
+    </message>
+    <message>
         <location filename="../src/LibraryTab.cpp" line="305"/>
         <source>Importuj pliki...</source>
         <translation>Importér filer...</translation>

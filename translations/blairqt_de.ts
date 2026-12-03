@@ -372,6 +372,41 @@
 <context>
     <name>LibraryTab</name>
     <message>
+        <location filename="../src/LibraryTab.cpp" line="408"/>
+        <source>Główny folder biblioteki - tu trafiają pobrane pliki:</source>
+        <translation>Hauptordner der Bibliothek - hierher kommen die Downloads:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="422"/>
+        <source>Przeglądaj...</source>
+        <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="443"/>
+        <source>Podaj pełną ścieżkę folderu, na przykład %1.</source>
+        <translation>Gib den vollständigen Pfad des Ordners an, zum Beispiel %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="450"/>
+        <source>%1 to plik, nie folder.</source>
+        <translation>%1 ist eine Datei, kein Ordner.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="405"/>
+        <source>Folder %1 nie istnieje. Utworzyć go?</source>
+        <translation>Der Ordner %1 existiert nicht. Erstellen?</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="461"/>
+        <source>Nie można utworzyć folderu %1.</source>
+        <translation>Der Ordner %1 kann nicht erstellt werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="533"/>
+        <source>Podpięto %1 plik(ów) biblioteki, które już były w nowym folderze.</source>
+        <translation>%1 Bibliotheksdatei(en) neu verknüpft, die schon im neuen Ordner lagen.</translation>
+    </message>
+    <message>
         <location filename="../src/LibraryTab.cpp" line="305"/>
         <source>Importuj pliki...</source>
         <translation>Dateien importieren...</translation>
