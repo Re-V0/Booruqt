@@ -212,6 +212,11 @@
         <source>Strona odpowiada, że dostaje za dużo zapytań (HTTP 429). Odczekaj minutę i testuj ponownie.</source>
         <translation>The site says it is getting too many requests (HTTP 429). Wait a minute and test again.</translation>
     </message>
+    <message>
+        <location filename="../src/AddSourceDialog.cpp" line="333"/>
+        <source>Nie znaleziono adresu %1 (DNS). Sprawdź pisownię. Jeśli jest poprawna, sieć, dostawca internetu lub kraj może blokować tę stronę - pomaga inny serwer DNS (np. 1.1.1.1) albo VPN.</source>
+        <translation>The address of %1 was not found (DNS). Check the spelling. If it is right, your network, internet provider or country may be blocking this site - a different DNS server (e.g. 1.1.1.1) or a VPN helps.</translation>
+    </message>
 </context>
 <context>
     <name>DetailsPanel</name>
@@ -723,6 +728,66 @@ No - the files stay where they are and are only visible under &quot;(all folders
         <source>Ta lokalizacja jest poza dozwolonym zakresem dostępu.</source>
         <translation>This location is outside the allowed access scope.</translation>
     </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1159"/>
+        <source>Edytuj tagi...</source>
+        <translation>Edit tags...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne tagi (%1)</source>
+        <translation>Restore original tags (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1206"/>
+        <source>Tego pliku nie ma już w bibliotece.</source>
+        <translation>This file is no longer in the library.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1212"/>
+        <source>Edytuj tagi - %1</source>
+        <translation>Edit tags - %1</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1216"/>
+        <source>Tagi oddzielone spacjami (podkreślnik łączy słowa jednego tagu):</source>
+        <translation>Tags separated by spaces (an underscore joins the words of one tag):</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1227"/>
+        <source>(brak)</source>
+        <translation>(none)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1230"/>
+        <source>Oryginalne tagi:</source>
+        <translation>Original tags:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne</source>
+        <translation>Restore original</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1259"/>
+        <source>Nie udało się zapisać tagów.</source>
+        <translation>Could not save the tags.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1265"/>
+        <source>Zapisano tagi (%1). Oryginalne zostały zachowane.</source>
+        <translation>Tags saved (%1). The originals are kept.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1266"/>
+        <source>Tagi są znów oryginalne (%1).</source>
+        <translation>The tags are the original ones again (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1284"/>
+        <source>Przywrócono oryginalne tagi: %1.</source>
+        <translation>Original tags restored: %1.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -1174,6 +1239,51 @@ No - the files stay where they are and are only visible under &quot;(all folders
         <location filename="../src/SearchTab.cpp" line="966"/>
         <source>Dodano &quot;%1&quot; do czarnej listy.</source>
         <translation>Added &quot;%1&quot; to the blacklist.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="77"/>
+        <source>nie znaleziono adresu %1 (DNS) - sieć lub dostawca internetu może blokować tę stronę</source>
+        <translation>address of %1 not found (DNS) - your network or internet provider may be blocking this site</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="876"/>
+        <source>- DNS nie zna adresu części stron: sieć może je blokować</source>
+        <translation>- DNS knows no address for some sites: the network may be blocking them</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="654"/>
+        <source>Żadne z wybranych źródeł nie odpowiedziało.</source>
+        <translation>None of the selected sources answered.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="656"/>
+        <source>Wszystkie wyniki ukryła czarna lista (%1).</source>
+        <translation>The blacklist hid every result (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="659"/>
+        <source>Brak kolejnych wyników: strona %1 jest już za ostatnią.</source>
+        <translation>No more results: page %1 is past the last one.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="661"/>
+        <source>Brak wyników dla tego wyszukiwania.</source>
+        <translation>No results for this search.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="665"/>
+        <source>Nie znaleziono adresu: %1. Zapytanie nie dotarło do tych stron, bo ich nazwy nie zamieniły się w adresy (DNS). Zwykle oznacza to blokadę w sieci, u dostawcy internetu lub w kraju - nie błąd strony ani programu. Pomaga inny serwer DNS (np. 1.1.1.1, także DNS przez HTTPS) albo VPN.</source>
+        <translation>Address not found: %1. The request never reached these sites because their names did not resolve to addresses (DNS). This usually means a block on your network, at your internet provider or in your country - not a fault of the site or the program. A different DNS server (e.g. 1.1.1.1, or DNS over HTTPS) or a VPN helps.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="677"/>
+        <source>Bez odpowiedzi: %1.</source>
+        <translation>No answer: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="679"/>
+        <source>Szczegóły w logu sieciowym.</source>
+        <translation>Details in the network log.</translation>
     </message>
 </context>
 <context>

@@ -46,6 +46,7 @@
 #include <QListView>
 #include <QListWidget>
 #include <QMimeData>
+#include <QPlainTextEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QProgressDialog>
@@ -1154,6 +1155,25 @@ void LibraryTab::showLibraryContextMenu(const QPoint &pos)
                 moveSelectedLibraryItems(name);
         });
     }
+    if (m_library && !post.localFilePath.isEmpty() && selectedCount == 1) {
+        QAction *editTagsAction = menu.addAction(tr("Edytuj tagi..."));
+        editTagsAction->setObjectName(QStringLiteral("editTagsAction"));
+        const int row = clicked.row();
+        connect(editTagsAction, &QAction::triggered, this, [this, row]() { editLibraryPostTags(row); });
+    }
+    if (m_library) {
+        int edited = 0;
+        for (const QModelIndex &index : m_libraryView->selectionModel()->selectedIndexes()) {
+            const QString path = m_libraryModel->postAt(index.row()).localFilePath;
+            if (!path.isEmpty() && m_library->tagState(path).edited)
+                ++edited;
+        }
+        if (edited > 0) {
+            QAction *revertAction = menu.addAction(tr("Przywróć oryginalne tagi (%1)").arg(edited));
+            revertAction->setObjectName(QStringLiteral("revertTagsAction"));
+            connect(revertAction, &QAction::triggered, this, &LibraryTab::revertSelectedLibraryTags);
+        }
+    }
     if (!post.tags.isEmpty()) {
         QAction *copyTagsAction = menu.addAction(tr("Kopiuj tagi"));
         const QString tagsText = post.tags.join(QLatin1Char(' '));
@@ -1174,6 +1194,113 @@ void LibraryTab::showLibraryContextMenu(const QPoint &pos)
     connect(deleteAction, &QAction::triggered, this, &LibraryTab::deleteSelectedLibraryItems);
 
     menu.exec(m_libraryView->viewport()->mapToGlobal(pos));
+}
+
+void LibraryTab::editLibraryPostTags(int row)
+{
+    if (!m_library || row < 0 || row >= m_libraryModel->rowCount())
+        return;
+    const QString path = m_libraryModel->postAt(row).localFilePath;
+    const LibraryDatabase::TagState state = m_library->tagState(path);
+    if (!state.found) {
+        m_libraryStatusLabel->setText(tr("Tego pliku nie ma już w bibliotece."));
+        return;
+    }
+
+    QDialog dialog(this);
+    dialog.setObjectName(QStringLiteral("editTagsDialog"));
+    dialog.setWindowTitle(tr("Edytuj tagi - %1").arg(QFileInfo(path).fileName()));
+    dialog.resize(520, 380);
+    auto *layout = new QVBoxLayout(&dialog);
+
+    layout->addWidget(new QLabel(tr("Tagi oddzielone spacjami (podkreślnik łączy słowa jednego tagu):"), &dialog));
+    auto *edit = new QPlainTextEdit(state.tags.join(QLatin1Char(' ')), &dialog);
+    edit->setObjectName(QStringLiteral("tagsEdit"));
+    layout->addWidget(edit, 1);
+
+    // The originals stay in view while editing: what is being changed.
+    auto *originalLabel = new QLabel(&dialog);
+    originalLabel->setObjectName(QStringLiteral("originalTagsLabel"));
+    originalLabel->setWordWrap(true);
+    originalLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    const QString originalText = state.originalTags.isEmpty()
+        ? tr("(brak)") : state.originalTags.join(QLatin1Char(' '));
+    originalLabel->setTextFormat(Qt::RichText);
+    originalLabel->setText(QStringLiteral("<b>%1</b> %2")
+        .arg(tr("Oryginalne tagi:").toHtmlEscaped(), originalText.toHtmlEscaped()));
+    layout->addWidget(originalLabel);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QPushButton *restore = buttons->addButton(tr("Przywróć oryginalne"), QDialogButtonBox::ResetRole);
+    restore->setObjectName(QStringLiteral("restoreOriginalButton"));
+    const QString originalJoined = state.originalTags.join(QLatin1Char(' '));
+    const auto updateRestore = [edit, restore, originalJoined]() {
+        restore->setEnabled(edit->toPlainText().simplified() != originalJoined);
+    };
+    updateRestore();
+    connect(edit, &QPlainTextEdit::textChanged, &dialog, updateRestore);
+    connect(restore, &QPushButton::clicked, &dialog, [edit, originalJoined]() {
+        edit->setPlainText(originalJoined);
+    });
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    edit->setFocus();
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    // OK without a change writes nothing and reports nothing.
+    if (edit->toPlainText().simplified() == state.tags.join(QLatin1Char(' ')))
+        return;
+
+    QStringList stored;
+    if (!m_library->setPostTags(path, {edit->toPlainText()}, &stored)) {
+        m_libraryStatusLabel->setText(tr("Nie udało się zapisać tagów."));
+        return;
+    }
+    applyEditedTags(path, stored);
+    const bool edited = m_library->tagState(path).edited;
+    m_libraryStatusLabel->setText(edited
+        ? tr("Zapisano tagi (%1). Oryginalne zostały zachowane.").arg(stored.size())
+        : tr("Tagi są znów oryginalne (%1).").arg(stored.size()));
+}
+
+void LibraryTab::revertSelectedLibraryTags()
+{
+    if (!m_library)
+        return;
+    int reverted = 0;
+    for (const QModelIndex &index : m_libraryView->selectionModel()->selectedIndexes()) {
+        const QString path = m_libraryModel->postAt(index.row()).localFilePath;
+        if (path.isEmpty() || !m_library->tagState(path).edited)
+            continue;
+        QStringList stored;
+        if (m_library->revertPostTags(path, &stored)) {
+            applyEditedTags(path, stored);
+            ++reverted;
+        }
+    }
+    m_libraryStatusLabel->setText(tr("Przywrócono oryginalne tagi: %1.").arg(reverted));
+}
+
+void LibraryTab::applyEditedTags(const QString &path, const QStringList &tags)
+{
+    // Other tools (and a later import) read the sidecar: it follows the
+    // edit, but only where one already is and only inside allowed folders.
+    const QString sidecar = DownloadManager::sidecarPathFor(path);
+    if (QFile::exists(sidecar) && FolderAccessGuard::isAllowed(sidecar))
+        DownloadManager::writeSidecar(sidecar, tags);
+
+    // By path, not by row: the grid may have been read again meanwhile.
+    for (int row = 0; row < m_libraryModel->rowCount(); ++row) {
+        if (m_libraryModel->postAt(row).localFilePath != path)
+            continue;
+        m_libraryModel->setPostTags(row, tags);
+        // Rewrites the details panel, which may show this post's old tags.
+        emit postClicked(m_libraryModel->postAt(row), m_libraryModel->thumbnailAt(row));
+        break;
+    }
 }
 
 void LibraryTab::deleteSelectedLibraryItems()

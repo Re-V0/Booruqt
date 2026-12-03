@@ -16,6 +16,8 @@
 #include <QDebug>
 #include <QStringList>
 #include <QUrl>
+#include <QRegularExpression>
+#include <QSet>
 
 namespace {
 
@@ -116,8 +118,21 @@ void LibraryDatabase::ensureSchema()
         "  source_url TEXT,"
         "  post_page_url TEXT,"
         "  tags TEXT,"
-        "  downloaded_at TEXT NOT NULL"
+        "  downloaded_at TEXT NOT NULL,"
+        "  original_tags TEXT"
         ")"));
+
+    // Added after schema 2 without a version bump: the column is optional
+    // for every older reader, which simply does not see it.
+    bool hasOriginalTags = false;
+    q.exec(QStringLiteral("PRAGMA table_info(posts)"));
+    while (q.next()) {
+        if (q.value(1).toString() == QStringLiteral("original_tags"))
+            hasOriginalTags = true;
+    }
+    q.finish();
+    if (!hasOriginalTags && !q.exec(QStringLiteral("ALTER TABLE posts ADD COLUMN original_tags TEXT")))
+        qWarning() << "LibraryDatabase: adding original_tags failed:" << q.lastError().text();
 
     q.exec(QStringLiteral("PRAGMA user_version"));
     const int version = q.next() ? q.value(0).toInt() : 0;
@@ -226,7 +241,11 @@ void LibraryDatabase::addOrUpdatePost(const Post &post, const QString &filePath)
         "  source=excluded.source, post_id=excluded.post_id, file_url=excluded.file_url, "
         "  preview_url=excluded.preview_url, rating=excluded.rating, score=excluded.score, "
         "  width=excluded.width, height=excluded.height, source_url=excluded.source_url, "
-        "  post_page_url=excluded.post_page_url, tags=excluded.tags, downloaded_at=excluded.downloaded_at"));
+        "  post_page_url=excluded.post_page_url, downloaded_at=excluded.downloaded_at, "
+        // Tags the user edited stay; what the site says now becomes the
+        // originals they can go back to.
+        "  tags=CASE WHEN posts.original_tags IS NULL THEN excluded.tags ELSE posts.tags END, "
+        "  original_tags=CASE WHEN posts.original_tags IS NULL THEN NULL ELSE excluded.tags END"));
 
     q.bindValue(QStringLiteral(":source"), post.sourceName);
     q.bindValue(QStringLiteral(":post_id"), post.id);
@@ -251,7 +270,7 @@ void LibraryDatabase::addOrUpdatePost(const Post &post, const QString &filePath)
     // An upsert that updated an existing row reports no new rowid, so look
     // the row up by the key it was matched on.
     QSqlQuery idQuery(m_db);
-    idQuery.prepare(QStringLiteral("SELECT id FROM posts WHERE file_path = :file_path"));
+    idQuery.prepare(QStringLiteral("SELECT id, tags FROM posts WHERE file_path = :file_path"));
     idQuery.bindValue(QStringLiteral(":file_path"), filePath);
     if (!idQuery.exec() || !idQuery.next()) {
         qWarning() << "LibraryDatabase: inserted row not found:" << idQuery.lastError().text();
@@ -259,7 +278,7 @@ void LibraryDatabase::addOrUpdatePost(const Post &post, const QString &filePath)
         return;
     }
 
-    if (!replaceTags(idQuery.value(0).toLongLong(), tags)) {
+    if (!replaceTags(idQuery.value(0).toLongLong(), idQuery.value(1).toString())) {
         m_db.rollback();
         return;
     }
@@ -387,6 +406,103 @@ QString LibraryDatabase::pathForPost(const QString &source, const QString &postI
     if (q.exec() && q.next())
         return q.value(0).toString();
     return {};
+}
+
+namespace {
+
+// Whitespace-separated, each tag once (ignoring case, as search does).
+QStringList cleanTags(const QStringList &tags)
+{
+    QStringList clean;
+    QSet<QString> seen;
+    for (const QString &entry : tags) {
+        for (const QString &tag : entry.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts)) {
+            if (!seen.contains(tag.toLower())) {
+                seen.insert(tag.toLower());
+                clean.append(tag);
+            }
+        }
+    }
+    return clean;
+}
+
+QSet<QString> tagSet(const QStringList &tags)
+{
+    QSet<QString> set;
+    for (const QString &tag : tags)
+        set.insert(tag.toLower());
+    return set;
+}
+
+} // namespace
+
+LibraryDatabase::TagState LibraryDatabase::tagState(const QString &filePath) const
+{
+    TagState state;
+    if (!m_db.isOpen())
+        return state;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("SELECT tags, original_tags FROM posts WHERE file_path = :file_path"));
+    q.bindValue(QStringLiteral(":file_path"), filePath);
+    if (!q.exec() || !q.next())
+        return state;
+    state.found = true;
+    state.tags = q.value(0).toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    state.edited = !q.value(1).isNull();
+    state.originalTags = state.edited ? q.value(1).toString().split(QLatin1Char(' '), Qt::SkipEmptyParts)
+                                      : state.tags;
+    return state;
+}
+
+bool LibraryDatabase::writeTags(const QString &filePath, const QStringList &tags, const QVariant &originalTags)
+{
+    if (!m_db.transaction())
+        return false;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("UPDATE posts SET tags = :tags, original_tags = :original WHERE file_path = :file_path"));
+    q.bindValue(QStringLiteral(":tags"), tags.join(QLatin1Char(' ')));
+    q.bindValue(QStringLiteral(":original"), originalTags);
+    q.bindValue(QStringLiteral(":file_path"), filePath);
+    QSqlQuery idQuery(m_db);
+    idQuery.prepare(QStringLiteral("SELECT id FROM posts WHERE file_path = :file_path"));
+    idQuery.bindValue(QStringLiteral(":file_path"), filePath);
+    if (!q.exec() || !idQuery.exec() || !idQuery.next()
+        || !replaceTags(idQuery.value(0).toLongLong(), tags.join(QLatin1Char(' ')))) {
+        qWarning() << "LibraryDatabase: writing tags failed:" << q.lastError().text();
+        m_db.rollback();
+        return false;
+    }
+    return m_db.commit();
+}
+
+bool LibraryDatabase::setPostTags(const QString &filePath, const QStringList &tags, QStringList *stored)
+{
+    const TagState state = tagState(filePath);
+    if (!state.found)
+        return false;
+    const QStringList clean = cleanTags(tags);
+    // Back to the originals, in whatever order: no edit left to remember.
+    const bool original = tagSet(clean) == tagSet(state.originalTags);
+    const QStringList result = original ? state.originalTags : clean;
+    const QVariant originals = original ? QVariant(QMetaType(QMetaType::QString))
+                                        : QVariant(state.originalTags.join(QLatin1Char(' ')));
+    if (!writeTags(filePath, result, originals))
+        return false;
+    if (stored)
+        *stored = result;
+    return true;
+}
+
+bool LibraryDatabase::revertPostTags(const QString &filePath, QStringList *stored)
+{
+    const TagState state = tagState(filePath);
+    if (!state.found)
+        return false;
+    if (state.edited && !writeTags(filePath, state.originalTags, QVariant(QMetaType(QMetaType::QString))))
+        return false;
+    if (stored)
+        *stored = state.originalTags;
+    return true;
 }
 
 bool LibraryDatabase::hasFile(const QString &filePath) const

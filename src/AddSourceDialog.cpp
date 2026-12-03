@@ -329,6 +329,11 @@ void AddSourceDialog::onDetectionFinished(const SourceDetector::Result &result)
     case SourceDetector::Failure::InvalidUrl:
         m_resultLabel->setText(tr("To nie jest adres strony - wpisz np. https://example-booru.com."));
         break;
+    case SourceDetector::Failure::HostNotFound:
+        m_resultLabel->setText(tr("Nie znaleziono adresu %1 (DNS). Sprawdź pisownię. Jeśli jest poprawna, "
+                                  "sieć, dostawca internetu lub kraj może blokować tę stronę - pomaga inny "
+                                  "serwer DNS (np. 1.1.1.1) albo VPN.").arg(result.host));
+        break;
     case SourceDetector::Failure::Blocked:
         m_resultLabel->setText(tr("Strona pokazuje ochronę przed botami (%1) zamiast treści. Otwórz ją w "
                                   "przeglądarce, przejdź weryfikację, skopiuj z przeglądarki cookie i "

@@ -256,13 +256,33 @@ void SourceDetector::startCandidate()
     });
 }
 
+bool SourceDetector::finishIfUnresolved(QNetworkReply *reply)
+{
+    // No engine can answer from a name that does not resolve; asking each of
+    // them would only repeat the same DNS failure.
+    if (reply->error() != QNetworkReply::HostNotFoundError)
+        return false;
+    emit logLine(QStringLiteral("  -> host %1 not found (DNS) - the network or ISP may be blocking this site")
+                     .arg(reply->url().host()));
+    Result result;
+    result.failure = Failure::HostNotFound;
+    result.host = reply->url().host();
+    finishWith(result);
+    return true;
+}
+
 void SourceDetector::onFrontPageFinished(QNetworkReply *reply)
 {
     const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     // Read on errors too: a 403 or 503 page is where a blocker shows itself.
     const QByteArray body = reply->readAll();
-    emit logLine(QStringLiteral("  -> HTTP %1, %2 bytes%3").arg(httpStatus).arg(body.size())
+    emit logLine(QStringLiteral("  -> %1, %2 bytes%3")
+        .arg(httpStatus > 0 ? QStringLiteral("HTTP %1").arg(httpStatus) : QStringLiteral("no HTTP response"))
+        .arg(body.size())
         .arg(reply->error() == QNetworkReply::NoError ? QString() : QStringLiteral(" | ") + reply->errorString()));
+
+    if (finishIfUnresolved(reply))
+        return;
 
     // A redirect to https or to another host name ("www.") is where the
     // site really is. Only the scheme and host are taken over: a redirect
@@ -415,6 +435,8 @@ void SourceDetector::onProbeFinished(QNetworkReply *reply, const QString &flavor
     const QByteArray body = reply->readAll();
     if (reply->error() != QNetworkReply::NoError) {
         emit logLine(QStringLiteral("  -> %1").arg(reply->errorString()));
+        if (finishIfUnresolved(reply))
+            return;
         onProbeParsed(flavor, httpStatus, body, {});
         return;
     }
@@ -441,7 +463,9 @@ void SourceDetector::onProbeFinished(QNetworkReply *reply, const QString &flavor
 void SourceDetector::onProbeParsed(const QString &flavor, int httpStatus, const QByteArray &body,
                                    const QVector<Post> &posts)
 {
-    emit logLine(QStringLiteral("  -> HTTP %1, %2 posts parsed%3").arg(httpStatus).arg(posts.size())
+    emit logLine(QStringLiteral("  -> %1, %2 posts parsed%3")
+        .arg(httpStatus > 0 ? QStringLiteral("HTTP %1").arg(httpStatus) : QStringLiteral("no HTTP response"))
+        .arg(posts.size())
         .arg(posts.isEmpty() && !body.isEmpty() ? QStringLiteral(" | ") + snippet(body) : QString()));
 
     if (!posts.isEmpty()) {

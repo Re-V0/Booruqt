@@ -53,6 +53,8 @@
 #include <QDropEvent>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QMenu>
+#include <QPlainTextEdit>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -2511,6 +2513,8 @@ public:
     // Pages answered with HTTP 500: once, or every time.
     QSet<int> failOnce;
     QSet<int> failAlways;
+    // Pages after this one answer with no posts: the end of the results.
+    int lastPage = 1 << 30;
 
 private:
     RouteServer::Answer answer(const QString &path, const QUrlQuery &query)
@@ -2526,6 +2530,8 @@ private:
         pagesAsked.append(page);
         if (failAlways.contains(page) || failOnce.remove(page))
             return html("{\"message\":\"database is busy\"}", 500);
+        if (page > lastPage)
+            return data("[]");
 
         QByteArray json = "[";
         for (int i = 0; i < 5; ++i) {
@@ -3240,6 +3246,735 @@ void testSupportPrompt()
     QSettings().remove(QStringLiteral("support"));
 }
 
+// Picks the sources in the "several sources" dialog that is about to open.
+void pickSourcesInNextDialog(const QStringList &names)
+{
+    QTimer::singleShot(0, [names]() {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        auto *list = dialog ? dialog->findChild<QListWidget *>() : nullptr;
+        if (!list)
+            return;
+        for (int i = 0; i < list->count(); ++i)
+            list->item(i)->setCheckState(names.contains(list->item(i)->text()) ? Qt::Checked : Qt::Unchecked);
+        dialog->accept();
+    });
+}
+
+void testSearchTabNotices()
+{
+    begin("Search tab: why the view is empty, DNS failures");
+
+    FakeBooru booru;
+    DroppingServer down;
+    if (!booru.server.isListening() || !down.isListening()) {
+        check("test servers", false);
+        return;
+    }
+    SourceManager manager;
+    QStringList builtIn;
+    for (const auto &source : manager.sources())
+        builtIn << source->name();
+    for (const QString &name : std::as_const(builtIn))
+        manager.removeSource(name);
+    manager.addCustomSource(QStringLiteral("Local"), QStringLiteral("gelbooru"), booru.server.base());
+    manager.addCustomSource(QStringLiteral("Dead"), QStringLiteral("gelbooru"), down.base());
+    // .invalid never resolves (RFC 6761): what a DNS that blocks a site does.
+    manager.addCustomSource(QStringLiteral("Nowhere"), QStringLiteral("gelbooru"),
+                            QStringLiteral("http://blairqt-test.invalid"));
+
+    QSettings settings;
+    settings.setValue(QStringLiteral("welcomeCompleted"), true);
+    settings.setValue(QStringLiteral("startupSources"), QStringList{QStringLiteral("Local")});
+    settings.setValue(QStringLiteral("resultsPerPage"), 5);
+    Blacklist::setGlobalTags({});
+
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    {
+        LibraryDatabase library;
+        DownloadManager downloads(&library);
+        SearchTab tab(manager, &library, &downloads);
+        QStringList statuses;
+        QObject::connect(&tab, &SearchTab::statusMessage, [&statuses](const QString &text) { statuses << text; });
+        QStringList logged;
+        const QMetaObject::Connection logging = QObject::connect(&NetworkLog::instance(), &NetworkLog::entryAdded,
+            [&logged](const QString &line) { logged << line; });
+
+        auto *combo = tab.findChild<QComboBox *>(QStringLiteral("sourceCombo"));
+        auto *searchButton = tab.findChild<QPushButton *>(QStringLiteral("searchButton"));
+        auto *nextPage = tab.findChild<QPushButton *>(QStringLiteral("nextPageButton"));
+        auto *prevPage = tab.findChild<QPushButton *>(QStringLiteral("prevPageButton"));
+        auto *multiSource = tab.findChild<QPushButton *>(QStringLiteral("multiSourceButton"));
+        auto *gallery = tab.findChild<QListView *>(QStringLiteral("galleryView"));
+        auto *notice = tab.findChild<QLabel *>(QStringLiteral("emptyNotice"));
+        if (!combo || !searchButton || !nextPage || !prevPage || !multiSource || !gallery || !notice) {
+            check("the tab's controls are found", false);
+            QObject::disconnect(logging);
+            return;
+        }
+        const auto idle = [searchButton]() { return searchButton->isEnabled(); };
+        const auto rows = [gallery]() { return gallery->model()->rowCount(); };
+        const auto shown = [notice]() { return notice->isVisible() && !notice->text().isEmpty(); };
+
+        tab.resize(900, 700);
+        tab.show();
+        tab.start();
+        waitFor(8000, idle);
+        check("a page of results shows no notice", rows() == 5 && !notice->isVisible(), QString::number(rows()));
+
+        // --- A host name that does not resolve.
+        logged.clear();
+        combo->setCurrentIndex(combo->findText(QStringLiteral("Nowhere")));
+        waitFor(15000, idle);
+        const QString log = logged.join(QLatin1Char('\n'));
+        check("the log says no HTTP answer came", log.contains(QStringLiteral("ERROR [Nowhere] (no HTTP response)")), log);
+        check("rather than \"HTTP 0\"", !log.contains(QStringLiteral("HTTP 0")), log);
+        check("and blames DNS, naming the host",
+              log.contains(QStringLiteral("host blairqt-test.invalid not found (DNS)")), log);
+        check("the status bar names the host and a block",
+              statuses.last().contains(QStringLiteral("nie znaleziono adresu blairqt-test.invalid"))
+                  && statuses.last().contains(QStringLiteral("blokować")), statuses.last());
+        check("the empty view says no source answered",
+              shown() && notice->text().contains(QStringLiteral("Żadne z wybranych źródeł")), notice->text());
+        check("and explains DNS, with a way out",
+              notice->text().contains(QStringLiteral("Nowhere")) && notice->text().contains(QStringLiteral("DNS"))
+                  && notice->text().contains(QStringLiteral("VPN")), notice->text());
+
+        // --- A site that drops the connection: no DNS talk.
+        combo->setCurrentIndex(combo->findText(QStringLiteral("Dead")));
+        waitFor(8000, idle);
+        check("a dropped connection also leaves a notice",
+              shown() && notice->text().contains(QStringLiteral("Żadne z wybranych źródeł")), notice->text());
+        check("naming the source", notice->text().contains(QStringLiteral("Bez odpowiedzi: Dead")), notice->text());
+        check("without blaming DNS", !notice->text().contains(QStringLiteral("DNS")), notice->text());
+
+        // --- Several sources: one answers, one does not resolve.
+        pickSourcesInNextDialog({QStringLiteral("Local"), QStringLiteral("Nowhere")});
+        multiSource->click();
+        waitFor(15000, idle);
+        check("the source that answered fills the view", rows() == 5, QString::number(rows()));
+        check("so there is no notice", !notice->isVisible());
+        check("the status bar still points at DNS",
+              statuses.last().contains(QStringLiteral("DNS nie zna adresu")), statuses.last());
+
+        // --- All three failing differently, the notice keeps them apart.
+        pickSourcesInNextDialog({QStringLiteral("Dead"), QStringLiteral("Nowhere")});
+        multiSource->click();
+        waitFor(15000, idle);
+        check("DNS and other failures are told apart",
+              notice->text().contains(QStringLiteral("Nie znaleziono adresu: Nowhere"))
+                  && notice->text().contains(QStringLiteral("Bez odpowiedzi: Dead")), notice->text());
+
+        // --- The end of the results, reached with "next".
+        combo->setCurrentIndex(combo->findText(QStringLiteral("Local")));
+        waitFor(8000, idle);
+        booru.lastPage = 1; // dapi counts from 0: pages 1 and 2 have posts
+        nextPage->click();
+        waitFor(8000, idle);
+        check("page 2 still has posts", rows() == 5 && !notice->isVisible(), QString::number(rows()));
+        nextPage->click();
+        waitFor(8000, idle);
+        check("page 3 is past the end", rows() == 0, QString::number(rows()));
+        check("and says so instead of looking broken",
+              shown() && notice->text().contains(QStringLiteral("Brak kolejnych wyników: strona 3")), notice->text());
+        check("without any error", !notice->text().contains(QStringLiteral("logu")), notice->text());
+
+        // The notice goes as soon as a new search starts, not when it ends.
+        prevPage->click();
+        check("a new search hides the notice at once", !notice->isVisible());
+        waitFor(8000, idle);
+        check("and page 2 is back", rows() == 5 && !notice->isVisible(), QString::number(rows()));
+
+        // --- No results at all.
+        booru.lastPage = -1;
+        searchButton->click();
+        waitFor(8000, idle);
+        check("a search with no results says so",
+              shown() && notice->text() == QStringLiteral("Brak wyników dla tego wyszukiwania."), notice->text());
+
+        // --- Everything hidden by the blacklist.
+        booru.lastPage = 1 << 30;
+        Blacklist::setGlobalTags({QStringLiteral("tag_a")});
+        searchButton->click();
+        waitFor(8000, idle);
+        check("a page the blacklist emptied says it was the blacklist",
+              shown() && notice->text().contains(QStringLiteral("czarna lista (5)")), notice->text());
+        Blacklist::setGlobalTags({});
+        searchButton->click();
+        waitFor(8000, idle);
+        check("and the notice goes with the results back", rows() == 5 && !notice->isVisible());
+
+        QObject::disconnect(logging);
+    }
+    settings.remove(QStringLiteral("startupSources"));
+    settings.remove(QStringLiteral("welcomeCompleted"));
+    settings.remove(QStringLiteral("resultsPerPage"));
+}
+
+void testDetectorHostNotFound()
+{
+    begin("Source detection: a host name that does not resolve");
+
+    QStringList lines;
+    const auto detectLogged = [&lines](const QString &flavor) {
+        Detection d;
+        SourceDetector detector;
+        QObject::connect(&detector, &SourceDetector::probing,
+                         [&d](const QString &f, int, int, const QString &tag) { d.probed.append(f + QLatin1Char(':') + tag); });
+        QObject::connect(&detector, &SourceDetector::logLine, [&lines](const QString &line) { lines << line; });
+        QObject::connect(&detector, &SourceDetector::finished, [&d](const SourceDetector::Result &r) {
+            d.result = r;
+            d.done = true;
+        });
+        SourceDetector::Request request;
+        request.url = QStringLiteral("http://blairqt-test.invalid");
+        request.flavor = flavor;
+        detector.setRequestSpacing(0);
+        detector.start(request);
+        QElapsedTimer waited;
+        waited.start();
+        while (!d.done && waited.elapsed() < 30000)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        return d;
+    };
+
+    const Detection guessed = detectLogged(QString());
+    check("detection ends", guessed.done);
+    check("as \"host not found\"", guessed.result.failure == SourceDetector::Failure::HostNotFound);
+    equal("naming the host", guessed.result.host, QStringLiteral("blairqt-test.invalid"));
+    check("without asking every engine after the front page", guessed.probed.isEmpty(),
+          guessed.probed.join(QLatin1Char(' ')));
+    const QString log = lines.join(QLatin1Char('\n'));
+    check("the log says no HTTP answer came", log.contains(QStringLiteral("no HTTP response")), log);
+    check("rather than \"HTTP 0\"", !log.contains(QStringLiteral("HTTP 0")), log);
+
+    lines.clear();
+    const Detection probed = detectLogged(QStringLiteral("danbooru"));
+    check("with the engine given, the first probe ends it too",
+          probed.result.failure == SourceDetector::Failure::HostNotFound && probed.probed.size() == 1,
+          probed.probed.join(QLatin1Char(' ')));
+}
+
+void testLibraryTagEdits()
+{
+    begin("Library: tags edited by hand");
+    const QString dbPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        + QStringLiteral("/library.sqlite3");
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    QFile::remove(dbPath);
+
+    const QString a = QStringLiteral("/lib/a.png");
+    const QString b = QStringLiteral("/lib/b.png");
+    const QString moved = QStringLiteral("/lib/sub/a.png");
+    const auto join = [](const QStringList &list) { return list.join(QLatin1Char(' ')); };
+    {
+        LibraryDatabase db;
+        check("unknown file: no state", !db.tagState(QStringLiteral("/nope.png")).found);
+        check("unknown file: no edit, no revert",
+              !db.setPostTags(QStringLiteral("/nope.png"), {QStringLiteral("x")})
+                  && !db.revertPostTags(QStringLiteral("/nope.png")));
+        check("and no row made up for it", db.count() == 0);
+
+        Post p;
+        p.id = QStringLiteral("1");
+        p.sourceName = QStringLiteral("Site");
+        p.tags = {QStringLiteral("blue_sky"), QStringLiteral("cloud"), QStringLiteral("1girl")};
+        db.addOrUpdatePost(p, a);
+        Post q = p;
+        q.id = QStringLiteral("2");
+        q.tags = {QStringLiteral("cloud")};
+        db.addOrUpdatePost(q, b);
+
+        LibraryDatabase::TagState st = db.tagState(a);
+        check("a new post is not edited", st.found && !st.edited && st.originalTags == st.tags);
+
+        QStringList stored;
+        check("an edit is stored",
+              db.setPostTags(a, {QStringLiteral("blue_sky  sunset\n1girl\tSunset 1GIRL")}, &stored));
+        equal("split at any whitespace, duplicates in any case dropped", join(stored),
+              QStringLiteral("blue_sky sunset 1girl"));
+        st = db.tagState(a);
+        check("the post is marked edited", st.edited);
+        equal("its original tags are kept", join(st.originalTags), QStringLiteral("blue_sky cloud 1girl"));
+        equal("and its tags are the new ones", join(st.tags), QStringLiteral("blue_sky sunset 1girl"));
+        check("search finds the added tag", db.search(QStringLiteral("sunset"), -1).size() == 1);
+        check("in any case", db.search(QStringLiteral("SUNSET"), -1).size() == 1);
+        const QVector<Post> cloud = db.search(QStringLiteral("cloud"), -1);
+        check("and not the removed one", cloud.size() == 1 && cloud.first().id == QStringLiteral("2"),
+              QString::number(cloud.size()));
+        equal("the search result carries the new tags",
+              join(db.search(QStringLiteral("sunset"), -1).value(0).tags), QStringLiteral("blue_sky sunset 1girl"));
+        equal("suggestions know the added tag", db.suggestTags(QStringLiteral("suns"), 10).join(QLatin1Char(',')),
+              QStringLiteral("sunset"));
+
+        db.setPostTags(a, {QStringLiteral("night")}, &stored);
+        equal("a second edit keeps the first originals", join(db.tagState(a).originalTags),
+              QStringLiteral("blue_sky cloud 1girl"));
+
+        db.setPostTags(a, {QStringLiteral("1GIRL Cloud blue_sky")}, &stored);
+        st = db.tagState(a);
+        check("editing back to the originals, in any order and case, forgets the edit", !st.edited);
+        equal("and keeps their spelling and order", join(st.tags), QStringLiteral("blue_sky cloud 1girl"));
+        equal("which is what it reports", join(stored), QStringLiteral("blue_sky cloud 1girl"));
+
+        check("every tag can be removed", db.setPostTags(a, {QStringLiteral("  \n ")}, &stored) && stored.isEmpty());
+        st = db.tagState(a);
+        check("which is an edit too", st.edited && st.tags.isEmpty());
+        check("nothing finds the post by its old tags", db.search(QStringLiteral("1girl"), -1).isEmpty());
+        check("the post is still listed", db.search(QString(), -1).size() == 2);
+
+        check("revert succeeds", db.revertPostTags(a, &stored));
+        equal("and reports the originals", join(stored), QStringLiteral("blue_sky cloud 1girl"));
+        st = db.tagState(a);
+        check("the post is not edited any more", !st.edited && join(st.tags) == QStringLiteral("blue_sky cloud 1girl"));
+        check("search finds it by its original tags again", db.search(QStringLiteral("1girl"), -1).size() == 1);
+        check("reverting an unedited post changes nothing",
+              db.revertPostTags(a, &stored) && join(stored) == QStringLiteral("blue_sky cloud 1girl")
+                  && !db.tagState(a).edited);
+
+        // Tags as sites spell them, and text that would break careless SQL or HTML.
+        const QStringList odd = {QStringLiteral("artist:(name)"), QStringLiteral("100%"), QStringLiteral("it's"),
+                                 QStringLiteral("zażółć_gęślą"), QStringLiteral("';DROP_TABLE_posts;--"),
+                                 QStringLiteral("<b>bold</b>"), QStringLiteral("a\"b"), QStringLiteral("_"),
+                                 QStringLiteral("%_like")};
+        db.setPostTags(a, {join(odd)}, &stored);
+        equal("unusual tags are stored as written", join(stored), join(odd));
+        check("the table is still there", db.count() == 2);
+        int found = 0;
+        for (const QString &tag : odd)
+            found += db.search(tag, -1).size();
+        check("each of them is found", found == odd.size(), QString::number(found));
+        check("a LIKE wildcard in a tag matches nothing else", db.search(QStringLiteral("%"), -1).isEmpty());
+
+        // A later download of the same file keeps the hand-made tags.
+        db.setPostTags(a, {QStringLiteral("mine")});
+        Post again = p;
+        again.tags = {QStringLiteral("blue_sky"), QStringLiteral("cloud"), QStringLiteral("1girl"),
+                      QStringLiteral("new_site_tag")};
+        db.addOrUpdatePost(again, a);
+        st = db.tagState(a);
+        check("a new download keeps the edited tags", st.edited && join(st.tags) == QStringLiteral("mine"),
+              join(st.tags));
+        equal("and takes the site's tags as the new originals", join(st.originalTags),
+              QStringLiteral("blue_sky cloud 1girl new_site_tag"));
+        check("search goes by the edited tags",
+              db.search(QStringLiteral("mine"), -1).size() == 1 && db.search(QStringLiteral("new_site_tag"), -1).isEmpty());
+        db.revertPostTags(a);
+        check("reverting then brings the refreshed originals",
+              db.search(QStringLiteral("new_site_tag"), -1).size() == 1);
+
+        again.tags = {QStringLiteral("replaced")};
+        db.addOrUpdatePost(again, a);
+        st = db.tagState(a);
+        check("an unedited post takes the site's new tags as before",
+              !st.edited && join(st.tags) == QStringLiteral("replaced"), join(st.tags));
+
+        db.setPostTags(a, {QStringLiteral("moved_tag")});
+        db.updatePostPath(a, moved);
+        st = db.tagState(moved);
+        check("moving the file keeps the edit", st.edited && join(st.tags) == QStringLiteral("moved_tag")
+                                                    && join(st.originalTags) == QStringLiteral("replaced"));
+        check("the old path is gone", !db.tagState(a).found);
+
+        QStringList many;
+        for (int i = 0; i < 3000; ++i)
+            many << QStringLiteral("t%1").arg(i);
+        QElapsedTimer timer;
+        timer.start();
+        check("3000 tags at once", db.setPostTags(moved, {join(many)}, &stored) && stored.size() == 3000);
+        check("in reasonable time", timer.elapsed() < 5000, QString::number(timer.elapsed()) + QStringLiteral(" ms"));
+        check("all searchable", db.search(QStringLiteral("t2999"), -1).size() == 1);
+
+        st = db.tagState(b);
+        check("the other post was never touched", !st.edited && join(st.tags) == QStringLiteral("cloud"));
+    }
+
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    {
+        LibraryDatabase db;
+        const LibraryDatabase::TagState st = db.tagState(moved);
+        check("an edit survives reopening", st.edited && st.tags.size() == 3000);
+        equal("with its originals", st.originalTags.join(QLatin1Char(' ')), QStringLiteral("replaced"));
+    }
+
+    // A library written by 1.2.6, whose posts table has no original_tags.
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    QFile::remove(dbPath);
+    {
+        QSqlDatabase old = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("v126"));
+        old.setDatabaseName(dbPath);
+        check("a 1.2.6 database opens", old.open());
+        QSqlQuery sql(old);
+        sql.exec(QStringLiteral(
+            "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL,"
+            " post_id TEXT NOT NULL, file_path TEXT NOT NULL UNIQUE, file_url TEXT, preview_url TEXT,"
+            " rating TEXT, score INTEGER, width INTEGER, height INTEGER, source_url TEXT,"
+            " post_page_url TEXT, tags TEXT, downloaded_at TEXT NOT NULL)"));
+        sql.exec(QStringLiteral("CREATE TABLE post_tags (post_id INTEGER NOT NULL, tag TEXT NOT NULL COLLATE NOCASE,"
+                                " PRIMARY KEY (tag, post_id)) WITHOUT ROWID"));
+        sql.exec(QStringLiteral("INSERT INTO posts (source, post_id, file_path, tags, downloaded_at)"
+                                " VALUES ('Old', '1', '/old/a.jpg', 'old_a old_b', 'x')"));
+        sql.exec(QStringLiteral("INSERT INTO post_tags VALUES (1, 'old_a'), (1, 'old_b')"));
+        sql.exec(QStringLiteral("PRAGMA user_version = 2"));
+        old.close();
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("v126"));
+    {
+        LibraryDatabase db;
+        LibraryDatabase::TagState st = db.tagState(QStringLiteral("/old/a.jpg"));
+        check("an old library opens with its posts unedited",
+              st.found && !st.edited && st.tags.join(QLatin1Char(' ')) == QStringLiteral("old_a old_b"));
+        check("and still searchable", db.search(QStringLiteral("old_b"), -1).size() == 1);
+        check("its posts can be edited", db.setPostTags(QStringLiteral("/old/a.jpg"), {QStringLiteral("old_a fresh")}));
+        st = db.tagState(QStringLiteral("/old/a.jpg"));
+        check("with the originals kept", st.edited && st.originalTags.join(QLatin1Char(' ')) == QStringLiteral("old_a old_b"));
+        check("and reverted", db.revertPostTags(QStringLiteral("/old/a.jpg"))
+                                  && db.search(QStringLiteral("fresh"), -1).isEmpty()
+                                  && db.search(QStringLiteral("old_b"), -1).size() == 1);
+    }
+    // Opening it once more must not try to add the column again.
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    {
+        LibraryDatabase db;
+        check("a second open is fine", db.isOpen() && db.count() == 1 && db.tagState(QStringLiteral("/old/a.jpg")).found);
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    QFile::remove(dbPath);
+}
+
+// Opens the next context menu, writes down its actions and triggers the one
+// named action (or just closes it, for an empty name), as a click would.
+void chooseFromNextMenu(const QString &action, QStringList *seen = nullptr)
+{
+    auto *poll = new QTimer();
+    poll->setInterval(20);
+    auto tries = std::make_shared<int>(0);
+    QObject::connect(poll, &QTimer::timeout, [poll, action, seen, tries]() {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        if (!menu) {
+            if (++*tries > 250)
+                poll->deleteLater();
+            return;
+        }
+        poll->deleteLater();
+        QAction *chosen = nullptr;
+        for (QAction *candidate : menu->actions()) {
+            if (seen && !candidate->isSeparator())
+                seen->append(candidate->objectName().isEmpty() ? candidate->text()
+                                                               : candidate->objectName() + QLatin1Char('|') + candidate->text());
+            if (!action.isEmpty() && candidate->objectName() == action)
+                chosen = candidate;
+        }
+        if (!chosen) {
+            menu->close();
+            return;
+        }
+        menu->setActiveAction(chosen);
+        QCoreApplication::postEvent(menu, new QKeyEvent(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier));
+    });
+    poll->start();
+}
+
+// The tag dialog: what it shows, then optionally "restore original", new
+// text, and OK or Cancel.
+struct TagDialogStep {
+    QString text;             // set when not null
+    bool restore = false;     // click "restore original" first
+    bool accept = true;
+    std::function<void()> meanwhile; // runs while the dialog is open
+    // Filled in from the dialog:
+    QString shownText;
+    QString originalLabel;
+    bool restoreEnabled = false;
+    QString textAfterRestore;
+    bool restoreEnabledAfter = false;
+    bool opened = false;
+};
+
+ModalScript::Step answerTagDialog(TagDialogStep *step)
+{
+    return [step](QWidget *modal) {
+        if (modal->objectName() != QLatin1String("editTagsDialog"))
+            return false;
+        auto *edit = modal->findChild<QPlainTextEdit *>(QStringLiteral("tagsEdit"));
+        auto *label = modal->findChild<QLabel *>(QStringLiteral("originalTagsLabel"));
+        auto *restore = modal->findChild<QPushButton *>(QStringLiteral("restoreOriginalButton"));
+        auto *buttons = modal->findChild<QDialogButtonBox *>();
+        if (!edit || !label || !restore || !buttons)
+            return false;
+        step->opened = true;
+        step->shownText = edit->toPlainText();
+        step->originalLabel = label->text();
+        step->restoreEnabled = restore->isEnabled();
+        if (step->restore) {
+            restore->click();
+            step->textAfterRestore = edit->toPlainText();
+            step->restoreEnabledAfter = restore->isEnabled();
+        }
+        if (!step->text.isNull())
+            edit->setPlainText(step->text);
+        if (step->meanwhile)
+            step->meanwhile();
+        QPushButton *button = buttons->button(step->accept ? QDialogButtonBox::Ok : QDialogButtonBox::Cancel);
+        QMetaObject::invokeMethod(button, "click", Qt::QueuedConnection);
+        return true;
+    };
+}
+
+void testLibraryTabTagEdit()
+{
+    begin("Library tab: editing tags from the context menu");
+
+    QTemporaryDir inside;
+    QTemporaryDir outside;
+    QSqlDatabase::removeDatabase(QStringLiteral("blairqt_library"));
+    QFile::remove(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                  + QStringLiteral("/library.sqlite3"));
+    LibraryDatabase library;
+    if (!inside.isValid() || !outside.isValid() || !library.isOpen()) {
+        check("temporary directories and database", false);
+        return;
+    }
+    Blacklist::setAppliesToLibrary(false);
+    DownloadManager downloads(&library);
+    downloads.setDownloadDir(inside.path());
+
+    int nextId = 0;
+    const auto addFile = [&library, &nextId](const QString &path, const QString &tags, bool sidecar) {
+        writeFile(path, pngOfSize(32, 32));
+        Post post;
+        post.id = QString::number(++nextId);
+        post.sourceName = QStringLiteral("Src");
+        post.tags = tags.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (sidecar)
+            DownloadManager::writeSidecar(DownloadManager::sidecarPathFor(path), post.tags);
+        library.addOrUpdatePost(post, path);
+    };
+    const auto sidecarOf = [](const QString &path) {
+        QFile file(DownloadManager::sidecarPathFor(path));
+        if (!file.open(QIODevice::ReadOnly))
+            return QStringLiteral("<none>");
+        return QString::fromUtf8(file.readAll());
+    };
+    const QString apple = inside.filePath(QStringLiteral("apple.png"));
+    const QString leaf = inside.filePath(QStringLiteral("leaf.png"));
+    const QString markup = inside.filePath(QStringLiteral("markup.png"));
+    const QString far = outside.filePath(QStringLiteral("far.png"));
+    addFile(far, QStringLiteral("far_tag"), true);
+    addFile(apple, QStringLiteral("red apple"), true);
+    addFile(leaf, QStringLiteral("green"), false);
+    addFile(markup, QStringLiteral("<b>x</b> blue"), true);
+
+    LibraryTab tab(&library, &downloads);
+    auto *view = tab.findChild<QListView *>(QStringLiteral("libraryView"));
+    auto *status = tab.findChild<QLabel *>(QStringLiteral("libraryStatusLabel"));
+    if (!view || !status) {
+        check("the tab's widgets are found", false);
+        return;
+    }
+    QVector<Post> clicked;
+    QObject::connect(&tab, &LibraryTab::postClicked, [&clicked](const Post &post, const QPixmap &) { clicked << post; });
+
+    tab.resize(900, 700);
+    tab.show();
+    tab.refreshLibraryFolderTreeRoot();
+    tab.start();
+    const auto model = [view]() { return view->model(); };
+    const auto rowOf = [view](const QString &path) {
+        auto *gallery = qobject_cast<GalleryModel *>(view->model());
+        for (int row = 0; gallery && row < gallery->rowCount(); ++row) {
+            if (gallery->postAt(row).localFilePath == path)
+                return row;
+        }
+        return -1;
+    };
+    const auto tagsInView = [view, &rowOf](const QString &path) {
+        auto *gallery = qobject_cast<GalleryModel *>(view->model());
+        const int row = rowOf(path);
+        return gallery && row >= 0 ? gallery->postAt(row).tags.join(QLatin1Char(' ')) : QStringLiteral("<no row>");
+    };
+    const auto select = [view, &rowOf](const QStringList &paths) {
+        view->selectionModel()->clearSelection();
+        for (const QString &path : paths)
+            view->selectionModel()->select(view->model()->index(rowOf(path), 0), QItemSelectionModel::Select);
+    };
+    const auto rightClick = [view, &rowOf](const QString &path) {
+        const QRect rect = view->visualRect(view->model()->index(rowOf(path), 0));
+        emit view->customContextMenuRequested(rect.center());
+    };
+    check("four files listed", model()->rowCount() == 4, QString::number(model()->rowCount()));
+
+    // --- The menu of one unedited file.
+    QStringList seen;
+    select({apple});
+    chooseFromNextMenu(QString(), &seen);
+    rightClick(apple);
+    check("the menu offers \"edit tags\"", seen.join(QLatin1Char('\n')).contains(QStringLiteral("editTagsAction|Edytuj tagi...")),
+          seen.join(QStringLiteral(" / ")));
+    check("but no revert for a file never edited", !seen.join(QLatin1Char('\n')).contains(QStringLiteral("revertTagsAction")));
+
+    // --- Editing.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("red pear\n Pear  fruit");
+        ModalScript script({answerTagDialog(&step)});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+        check("the dialog opened", step.opened);
+        equal("it showed the current tags", step.shownText, QStringLiteral("red apple"));
+        check("\"restore\" is off while the tags are the originals", !step.restoreEnabled);
+    }
+    equal("the grid shows the new tags", tagsInView(apple), QStringLiteral("red pear fruit"));
+    check("the database has them, edited", library.tagState(apple).edited
+                                               && library.tagState(apple).tags.join(QLatin1Char(' ')) == QStringLiteral("red pear fruit"));
+    equal("the sidecar follows", sidecarOf(apple), QStringLiteral("red pear fruit"));
+    check("the details panel is told", !clicked.isEmpty() && clicked.last().localFilePath == apple
+                                           && clicked.last().tags.join(QLatin1Char(' ')) == QStringLiteral("red pear fruit"));
+    check("the status says the originals are kept", status->text().contains(QStringLiteral("Oryginalne zostały zachowane")),
+          status->text());
+
+    seen.clear();
+    chooseFromNextMenu(QString(), &seen);
+    rightClick(apple);
+    check("now the menu offers a revert", seen.join(QLatin1Char('\n')).contains(QStringLiteral("revertTagsAction|Przywróć oryginalne tagi (1)")),
+          seen.join(QStringLiteral(" / ")));
+
+    // --- The dialog shows the originals; "restore" puts them back in the field.
+    {
+        TagDialogStep step;
+        step.restore = true;
+        step.accept = false;
+        ModalScript script({answerTagDialog(&step)});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+        equal("it shows the edited tags", step.shownText, QStringLiteral("red pear fruit"));
+        check("and the originals", step.originalLabel.contains(QStringLiteral("red apple")), step.originalLabel);
+        check("\"restore\" is on", step.restoreEnabled);
+        equal("\"restore\" fills in the originals", step.textAfterRestore, QStringLiteral("red apple"));
+        check("and is off again after it", !step.restoreEnabledAfter);
+    }
+    check("Cancel keeps the edit", library.tagState(apple).edited && tagsInView(apple) == QStringLiteral("red pear fruit"));
+    {
+        TagDialogStep step;
+        step.restore = true;
+        ModalScript script({answerTagDialog(&step)});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+    }
+    check("restore and OK undo the edit", !library.tagState(apple).edited);
+    equal("in the grid", tagsInView(apple), QStringLiteral("red apple"));
+    equal("and the sidecar", sidecarOf(apple), QStringLiteral("red apple"));
+    check("the status says so", status->text().contains(QStringLiteral("znów oryginalne")), status->text());
+
+    // --- OK without a change writes nothing.
+    status->setText(QStringLiteral("untouched"));
+    clicked.clear();
+    {
+        TagDialogStep step;
+        ModalScript script({answerTagDialog(&step)});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+    }
+    check("OK with nothing changed changes nothing",
+          status->text() == QStringLiteral("untouched") && clicked.isEmpty() && !library.tagState(apple).edited);
+    // --- Cancel with a change writes nothing either.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("something else");
+        step.accept = false;
+        ModalScript script({answerTagDialog(&step)});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+    }
+    check("Cancel discards typed tags", !library.tagState(apple).edited && tagsInView(apple) == QStringLiteral("red apple"));
+
+    // --- A file without a sidecar gets none.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("green leaf");
+        ModalScript script({answerTagDialog(&step)});
+        select({leaf});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(leaf);
+    }
+    equal("tags without a sidecar are edited", tagsInView(leaf), QStringLiteral("green leaf"));
+    equal("and no sidecar appears", sidecarOf(leaf), QStringLiteral("<none>"));
+
+    // --- Tags with markup are shown as text, not rendered.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("blue");
+        ModalScript script({answerTagDialog(&step)});
+        select({markup});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(markup);
+        check("original tags with markup are escaped",
+              step.originalLabel.contains(QStringLiteral("&lt;b&gt;x&lt;/b&gt;")), step.originalLabel);
+    }
+
+    // --- A file outside the allowed folders: the database changes, its sidecar does not.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("far_edit");
+        ModalScript script({answerTagDialog(&step)});
+        select({far});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(far);
+    }
+    check("outside the allowed folders the edit is stored", library.tagState(far).edited);
+    equal("but its sidecar is not written", sidecarOf(far), QStringLiteral("far_tag"));
+
+    // --- Several files: no single-file edit, one revert for all edited ones.
+    seen.clear();
+    select({apple, leaf, markup});
+    chooseFromNextMenu(QString(), &seen);
+    rightClick(apple);
+    check("several selected: no \"edit tags\"", !seen.join(QLatin1Char('\n')).contains(QStringLiteral("editTagsAction")),
+          seen.join(QStringLiteral(" / ")));
+    check("the revert counts only edited files",
+          seen.join(QLatin1Char('\n')).contains(QStringLiteral("revertTagsAction|Przywróć oryginalne tagi (2)")),
+          seen.join(QStringLiteral(" / ")));
+    select({apple, leaf, markup});
+    chooseFromNextMenu(QStringLiteral("revertTagsAction"));
+    rightClick(leaf);
+    equal("the first gets its tags back", tagsInView(leaf), QStringLiteral("green"));
+    equal("so does the second", tagsInView(markup), QStringLiteral("<b>x</b> blue"));
+    equal("with its sidecar", sidecarOf(markup), QStringLiteral("<b>x</b> blue"));
+    check("neither is edited now", !library.tagState(leaf).edited && !library.tagState(markup).edited);
+    equal("the status counts them", status->text(), QStringLiteral("Przywrócono oryginalne tagi: 2."));
+    check("the file outside the selection keeps its edit", library.tagState(far).edited);
+
+    // --- The grid read again while the dialog is open: rows shift.
+    {
+        TagDialogStep step;
+        step.text = QStringLiteral("shifted");
+        const QString newer = inside.filePath(QStringLiteral("newer.png"));
+        step.meanwhile = [&addFile, &tab, newer]() {
+            addFile(newer, QStringLiteral("newest"), false);
+            QMetaObject::invokeMethod(&tab, "searchLibrary");
+        };
+        ModalScript script({answerTagDialog(&step)});
+        select({leaf});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(leaf);
+        check("the grid was read again meanwhile", rowOf(newer) >= 0 && model()->rowCount() == 5,
+              QString::number(model()->rowCount()));
+        equal("the edit lands on its own file", tagsInView(leaf), QStringLiteral("shifted"));
+        equal("not on the row that took its place", tagsInView(newer), QStringLiteral("newest"));
+    }
+
+    // --- A file that left the database meanwhile: no dialog, a status.
+    {
+        TagDialogStep step;
+        ModalScript script({answerTagDialog(&step)});
+        library.removePost(apple);
+        select({apple});
+        chooseFromNextMenu(QStringLiteral("editTagsAction"));
+        rightClick(apple);
+        check("no dialog for a file no longer in the library", !step.opened);
+        check("the status says why", status->text().contains(QStringLiteral("nie ma już w bibliotece")), status->text());
+    }
+}
+
 int main(int argc, char **argv)
 {
     // Redirects settings and app data into a throwaway location.
@@ -3290,6 +4025,10 @@ int main(int argc, char **argv)
     testLibrarySeveralTags();
     testSearchTab();
     testLibraryTab();
+    testLibraryTagEdits();
+    testLibraryTabTagEdit();
+    testSearchTabNotices();
+    testDetectorHostNotFound();
     testLibraryImport();
     testLibraryTabImport();
     testDownloadDirChange();

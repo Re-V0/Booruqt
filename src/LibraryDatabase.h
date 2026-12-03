@@ -12,6 +12,7 @@
 #include <QVector>
 #include <QStringList>
 #include <QPair>
+#include <QVariant>
 #include "Post.h"
 
 // SQLite-backed local library: downloaded posts, searchable by tag.
@@ -51,6 +52,24 @@ public:
 
     int count() const;
 
+    // Tags can be edited by hand. The first edit keeps the tags the post had
+    // (from the site, a sidecar or an import) as its originals; editing back
+    // to them, or reverting, forgets the edit. A later download of the same
+    // file keeps the edited tags and refreshes the originals.
+    struct TagState {
+        bool found = false;
+        bool edited = false;
+        QStringList tags;
+        // The tags before any edit; the same as tags when not edited.
+        QStringList originalTags;
+    };
+    TagState tagState(const QString &filePath) const;
+    // Whitespace-separated entries, duplicates (in any case) dropped. False
+    // for an unknown file or a database error; stored gets the tags now kept.
+    bool setPostTags(const QString &filePath, const QStringList &tags, QStringList *stored = nullptr);
+    // Back to the original tags.
+    bool revertPostTags(const QString &filePath, QStringList *stored = nullptr);
+
     void removePost(const QString &filePath);
 
     // Leaves tags/rating/etc. untouched; only the path changes.
@@ -67,6 +86,8 @@ private:
     bool replaceTags(qint64 rowId, const QString &tags);
     // One row's new path; false only on a database error.
     bool movePath(const QString &oldPath, const QString &newPath);
+    // tags and original_tags (NULL: not edited) of one post, in a transaction.
+    bool writeTags(const QString &filePath, const QStringList &tags, const QVariant &originalTags);
     // How many posts carry a tag, counted no further than a fixed cap.
     int cappedTagCount(const QString &tag) const;
 

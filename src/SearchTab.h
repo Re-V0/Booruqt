@@ -27,6 +27,7 @@ class QListView;
 class QSlider;
 class QSpinBox;
 class QCheckBox;
+class QLabel;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QTimer;
@@ -118,6 +119,7 @@ private:
     void abortPendingSearchReplies();
     // Empties the grid and drops whatever was still on its way into it.
     void clearResults();
+    void updateEmptyNotice();
     void showAddSourceDialog();
     // Notes that a source gave no answer in this round.
     void noteSourceError(const QString &sourceName, const QString &reason);
@@ -193,6 +195,13 @@ private:
     // (name, reason). The status bar shows the latter once the round ends.
     int m_roundAnswers = 0;
     QVector<QPair<QString, QString>> m_roundErrors;
+    // Sources whose host name did not resolve: a network block, usually.
+    QStringList m_roundUnresolved;
+    QLabel *m_emptyNotice = nullptr;
+    // The page the view was started from (not appended to), and the posts
+    // the blacklist hid since then: why an empty view is empty.
+    int m_viewFirstPage = 1;
+    int m_blockedInView = 0;
     // The last round got no answer at all, so m_currentPage is a page the
     // view does not show: going forward asks for it again instead of
     // skipping it.

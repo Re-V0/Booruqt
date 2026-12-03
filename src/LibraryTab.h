@@ -104,6 +104,11 @@ private slots:
     void createNewLibraryFolder();
     void deleteCurrentLibraryFolder();
     void moveSelectedLibraryItems(const QString &targetFolderName);
+    // A dialog for the tags of the post in row; the first edit keeps the
+    // original tags, which the dialog can bring back.
+    void editLibraryPostTags(int row);
+    // Every selected post with edited tags gets its original tags back.
+    void revertSelectedLibraryTags();
 
     void onLibraryTagsEdited();
     void showLibraryTagSuggestions();
@@ -121,6 +126,9 @@ private:
     // new folder goes there. "All folders" means the main one.
     QString selectedFolderPath() const;
     // Moves indexed files and subfolders; returns a status message.
+    // Shows the tags now stored for the file in its sidecar, the grid and
+    // the details panel.
+    void applyEditedTags(const QString &path, const QStringList &tags);
     QString relocateLibrary(const QString &oldDir, const QString &newDir, const QVector<Post> &posts);
 
     // Not owned.

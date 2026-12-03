@@ -81,6 +81,15 @@ void GalleryModel::setThumbnail(int row, const QPixmap &pixmap)
     emit dataChanged(idx, idx, {ThumbnailRole});
 }
 
+void GalleryModel::setPostTags(int row, const QStringList &tags)
+{
+    if (row < 0 || row >= m_posts.size())
+        return;
+    m_posts[row].tags = tags;
+    const QModelIndex changed = index(row);
+    emit dataChanged(changed, changed);
+}
+
 void GalleryModel::markThumbnailRequested(int row)
 {
     if (row < 0 || row >= m_requested.size())

@@ -100,8 +100,8 @@ Gentoo — drop the ebuild into a local overlay:
 
 ```bash
 mkdir -p /var/db/repos/local/media-gfx/blairqt
-cp blairqt-1.2.6.ebuild /var/db/repos/local/media-gfx/blairqt/
-ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.6.ebuild manifest
+cp blairqt-1.2.7.ebuild /var/db/repos/local/media-gfx/blairqt/
+ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.7.ebuild manifest
 emerge -av media-gfx/blairqt
 ```
 
@@ -164,7 +164,8 @@ scraping HTML.
 Every request, status code and response snippet lands in the network log dock.
 When a site misbehaves, that dock is the first place to look. A search that
 fails says so in the status bar — which site, and why — and the page it failed
-on is asked for again by **Load more** or **Next**, not skipped.
+on is asked for again by **Load more** or **Next**, not skipped. "Host not
+found" is a DNS block: try another DNS or a VPN.
 
 Video posts (WebM, MP4) play in the zoom viewer as soon as it opens, in a loop
 and without sound, and so do GIFs. **Settings → Appearance → Animated
@@ -186,18 +187,19 @@ Each image also gets a hidden tags sidecar next to it — `image.png` gets
 `.image.png.txt`, one line of space-separated tags. It follows the file when
 you move it, and it is what lets another tool (or you, with `grep`) read the
 tags without touching the database. The metadata is stored as `.txt` as well,
-because why not — txt is cheap.
+because why not — txt is cheap. **Edit tags...** (right-click) changes
+them; **Restore original tags** undoes it.
 
 **Import files...**, or files and folders dropped on the grid, copy
 pictures from elsewhere into the chosen folder, with any tags you type in.
-The same file twice is noticed by its content. The folder itself is typed
-in or browsed to in **Settings → Library → Download folder...**; files you
-moved there by hand are picked up again.
+The same file twice is noticed by its content. The folder is set in
+**Settings → Library → Download folder...**; files moved there by hand are
+found again.
 
 Search the library by tag, filter by folder, with or without subfolders.
 Tags match whole, ignoring case: `solo` does not find `solo_focus`. Zoom opens
-local files instantly, animated GIFs and video included. A downloaded video
-shows its first frame as its thumbnail.
+local files instantly, GIFs and video included; a video's thumbnail is its
+first frame.
 
 ## Blacklist
 

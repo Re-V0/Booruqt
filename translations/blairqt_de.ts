@@ -212,6 +212,11 @@
         <source>Strona odpowiada, że dostaje za dużo zapytań (HTTP 429). Odczekaj minutę i testuj ponownie.</source>
         <translation>Die Seite meldet zu viele Anfragen (HTTP 429). Warte eine Minute und teste erneut.</translation>
     </message>
+    <message>
+        <location filename="../src/AddSourceDialog.cpp" line="333"/>
+        <source>Nie znaleziono adresu %1 (DNS). Sprawdź pisownię. Jeśli jest poprawna, sieć, dostawca internetu lub kraj może blokować tę stronę - pomaga inny serwer DNS (np. 1.1.1.1) albo VPN.</source>
+        <translation>Die Adresse von %1 wurde nicht gefunden (DNS). Prüfe die Schreibweise. Stimmt sie, blockiert dein Netzwerk, Internetanbieter oder Land diese Seite möglicherweise - ein anderer DNS-Server (z. B. 1.1.1.1) oder ein VPN hilft.</translation>
+    </message>
 </context>
 <context>
     <name>DetailsPanel</name>
@@ -723,6 +728,66 @@ Nein - die Dateien bleiben am alten Ort und sind nur unter &quot;(alle Ordner)&q
         <source>Ta lokalizacja jest poza dozwolonym zakresem dostępu.</source>
         <translation>Dieser Ort liegt außerhalb des erlaubten Zugriffsbereichs.</translation>
     </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1159"/>
+        <source>Edytuj tagi...</source>
+        <translation>Tags bearbeiten...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne tagi (%1)</source>
+        <translation>Ursprüngliche Tags wiederherstellen (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1206"/>
+        <source>Tego pliku nie ma już w bibliotece.</source>
+        <translation>Diese Datei ist nicht mehr in der Bibliothek.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1212"/>
+        <source>Edytuj tagi - %1</source>
+        <translation>Tags bearbeiten - %1</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1216"/>
+        <source>Tagi oddzielone spacjami (podkreślnik łączy słowa jednego tagu):</source>
+        <translation>Tags durch Leerzeichen getrennt (ein Unterstrich verbindet die Wörter eines Tags):</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1227"/>
+        <source>(brak)</source>
+        <translation>(keine)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1230"/>
+        <source>Oryginalne tagi:</source>
+        <translation>Ursprüngliche Tags:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne</source>
+        <translation>Original wiederherstellen</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1259"/>
+        <source>Nie udało się zapisać tagów.</source>
+        <translation>Die Tags konnten nicht gespeichert werden.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1265"/>
+        <source>Zapisano tagi (%1). Oryginalne zostały zachowane.</source>
+        <translation>Tags gespeichert (%1). Die ursprünglichen bleiben erhalten.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1266"/>
+        <source>Tagi są znów oryginalne (%1).</source>
+        <translation>Die Tags sind wieder die ursprünglichen (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1284"/>
+        <source>Przywrócono oryginalne tagi: %1.</source>
+        <translation>Ursprüngliche Tags wiederhergestellt: %1.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -1174,6 +1239,51 @@ Nein - die Dateien bleiben am alten Ort und sind nur unter &quot;(alle Ordner)&q
         <location filename="../src/SearchTab.cpp" line="966"/>
         <source>Dodano &quot;%1&quot; do czarnej listy.</source>
         <translation>&quot;%1&quot; zur Blacklist hinzugefügt.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="77"/>
+        <source>nie znaleziono adresu %1 (DNS) - sieć lub dostawca internetu może blokować tę stronę</source>
+        <translation>Adresse von %1 nicht gefunden (DNS) - dein Netzwerk oder Internetanbieter blockiert diese Seite möglicherweise</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="876"/>
+        <source>- DNS nie zna adresu części stron: sieć może je blokować</source>
+        <translation>- DNS kennt für einige Seiten keine Adresse: das Netzwerk blockiert sie möglicherweise</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="654"/>
+        <source>Żadne z wybranych źródeł nie odpowiedziało.</source>
+        <translation>Keine der gewählten Quellen hat geantwortet.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="656"/>
+        <source>Wszystkie wyniki ukryła czarna lista (%1).</source>
+        <translation>Die Blacklist hat alle Ergebnisse ausgeblendet (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="659"/>
+        <source>Brak kolejnych wyników: strona %1 jest już za ostatnią.</source>
+        <translation>Keine weiteren Ergebnisse: Seite %1 liegt hinter der letzten.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="661"/>
+        <source>Brak wyników dla tego wyszukiwania.</source>
+        <translation>Keine Ergebnisse für diese Suche.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="665"/>
+        <source>Nie znaleziono adresu: %1. Zapytanie nie dotarło do tych stron, bo ich nazwy nie zamieniły się w adresy (DNS). Zwykle oznacza to blokadę w sieci, u dostawcy internetu lub w kraju - nie błąd strony ani programu. Pomaga inny serwer DNS (np. 1.1.1.1, także DNS przez HTTPS) albo VPN.</source>
+        <translation>Adresse nicht gefunden: %1. Die Anfrage hat diese Seiten nie erreicht, weil ihre Namen nicht in Adressen aufgelöst wurden (DNS). Meist ist das eine Sperre im Netzwerk, beim Internetanbieter oder im Land - kein Fehler der Seite oder des Programms. Ein anderer DNS-Server (z. B. 1.1.1.1, auch DNS über HTTPS) oder ein VPN hilft.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="677"/>
+        <source>Bez odpowiedzi: %1.</source>
+        <translation>Keine Antwort: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="679"/>
+        <source>Szczegóły w logu sieciowym.</source>
+        <translation>Details im Netzwerkprotokoll.</translation>
     </message>
 </context>
 <context>

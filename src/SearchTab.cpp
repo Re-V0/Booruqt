@@ -71,6 +71,13 @@ QString failureText(const QNetworkReply *reply, int httpStatus)
         return QCoreApplication::translate("SearchTab", "przekierowanie na inną stronę (%1) odrzucone")
             .arg(QUrl(refused).host());
     }
+    // The name never turned into an address: nothing reached the site, so it
+    // is the network in between (a filtering DNS, an ISP or national block).
+    if (reply->error() == QNetworkReply::HostNotFoundError) {
+        return QCoreApplication::translate("SearchTab", "nie znaleziono adresu %1 (DNS) - sieć lub dostawca "
+                                                        "internetu może blokować tę stronę")
+            .arg(reply->url().host());
+    }
     if (httpStatus < 400)
         return reply->errorString();
     const QString phrase = reply->attribute(QNetworkRequest::HttpReasonPhraseAttribute).toString();
@@ -336,6 +343,18 @@ void SearchTab::buildUi()
     GalleryView::configure(m_galleryView);
     rootLayout->addWidget(m_galleryView, 1);
 
+    // Why the grid is empty, written over it.
+    m_emptyNotice = new QLabel(m_galleryView->viewport());
+    m_emptyNotice->setObjectName(QStringLiteral("emptyNotice"));
+    m_emptyNotice->setWordWrap(true);
+    m_emptyNotice->setAlignment(Qt::AlignCenter);
+    m_emptyNotice->setMaximumWidth(560);
+    m_emptyNotice->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_emptyNotice->hide();
+    auto *noticeLayout = new QVBoxLayout(m_galleryView->viewport());
+    noticeLayout->addWidget(m_emptyNotice, 0, Qt::AlignCenter);
+    connect(m_model, &QAbstractItemModel::rowsInserted, m_emptyNotice, &QWidget::hide);
+
     // Row 1: thumbnail size + paging controls + infinite scroll toggle + download.
     auto *pagingBar = new QHBoxLayout();
     auto *sizeLabel = new QLabel(tr("Rozmiar miniatur:"), this);
@@ -345,6 +364,7 @@ void SearchTab::buildUi()
     m_sizeSlider->setFixedWidth(140);
 
     m_prevPageButton = new QPushButton(tr("◀ Poprz."), this);
+    m_prevPageButton->setObjectName(QStringLiteral("prevPageButton"));
     m_pageSpin = new QSpinBox(this);
     m_pageSpin->setRange(1, 100000);
     m_pageSpin->setValue(1);
@@ -616,7 +636,50 @@ void SearchTab::clearResults()
     m_lastRoundFailed = false;
     m_thumbnailLoader->cancelAll();
     m_model->clear();
+    m_emptyNotice->hide();
     updatePagingControlsEnabled();
+}
+
+void SearchTab::updateEmptyNotice()
+{
+    // Only for a view the round left empty; a status line alone was easy to
+    // miss, and an empty grid read as the program losing the results.
+    if (m_loading || m_model->rowCount() > 0) {
+        m_emptyNotice->hide();
+        return;
+    }
+
+    QStringList paragraphs;
+    if (m_lastRoundFailed) {
+        paragraphs << tr("Żadne z wybranych źródeł nie odpowiedziało.");
+    } else if (m_blockedInView > 0) {
+        paragraphs << tr("Wszystkie wyniki ukryła czarna lista (%1).").arg(m_blockedInView);
+    } else if (m_viewFirstPage > 1) {
+        // Reached with "next": the pages before it had results.
+        paragraphs << tr("Brak kolejnych wyników: strona %1 jest już za ostatnią.").arg(m_viewFirstPage);
+    } else {
+        paragraphs << tr("Brak wyników dla tego wyszukiwania.");
+    }
+
+    if (!m_roundUnresolved.isEmpty()) {
+        paragraphs << tr("Nie znaleziono adresu: %1. Zapytanie nie dotarło do tych stron, bo ich nazwy "
+                         "nie zamieniły się w adresy (DNS). Zwykle oznacza to blokadę w sieci, u dostawcy "
+                         "internetu lub w kraju - nie błąd strony ani programu. Pomaga inny serwer DNS "
+                         "(np. 1.1.1.1, także DNS przez HTTPS) albo VPN.")
+                          .arg(m_roundUnresolved.join(QStringLiteral(", ")));
+    }
+    QStringList otherFailures;
+    for (const auto &error : std::as_const(m_roundErrors)) {
+        if (!m_roundUnresolved.contains(error.first))
+            otherFailures << error.first;
+    }
+    if (!otherFailures.isEmpty())
+        paragraphs << tr("Bez odpowiedzi: %1.").arg(otherFailures.join(QStringLiteral(", ")));
+    if (!m_roundErrors.isEmpty())
+        paragraphs << tr("Szczegóły w logu sieciowym.");
+
+    m_emptyNotice->setText(paragraphs.join(QStringLiteral("\n\n")));
+    m_emptyNotice->show();
 }
 
 void SearchTab::startNewSearch()
@@ -680,6 +743,8 @@ void SearchTab::issueSearchRequest(int page, bool append)
     abortPendingSearchReplies();
 
     if (!append) {
+        m_viewFirstPage = page;
+        m_blockedInView = 0;
         // Row indices are about to be reused; drop in-flight thumbnails.
         m_thumbnailLoader->cancelAll();
         m_model->clear();
@@ -701,9 +766,11 @@ void SearchTab::issueSearchRequest(int page, bool append)
     m_rawRoundCount = 0;
     m_roundAnswers = 0;
     m_roundErrors.clear();
+    m_roundUnresolved.clear();
     m_lastRoundFailed = false;
     m_pendingBackgroundJobs = 0;
     ++m_searchRound;
+    m_emptyNotice->hide();
     const QString sourcesLabel = m_selectedMergeSources.size() == 1
         ? m_selectedMergeSources.first()
         : tr("%1 źródłach").arg(m_selectedMergeSources.size());
@@ -776,6 +843,7 @@ void SearchTab::finishSearchRoundIfDone()
         return;
 
     m_loading = false;
+    m_blockedInView += m_blockedThisRound;
     // A round in which no source answered says nothing about the results:
     // the count that decides "end of results" keeps its last real value.
     m_lastRoundFailed = m_roundAnswers == 0 && !m_roundErrors.isEmpty();
@@ -804,6 +872,8 @@ void SearchTab::finishSearchRoundIfDone()
             status += QLatin1Char(' ') + tr("- bez odpowiedzi: %1 (szczegóły w logu sieciowym)")
                                              .arg(failed.join(QStringLiteral(", ")));
         }
+        if (!m_roundUnresolved.isEmpty())
+            status += QLatin1Char(' ') + tr("- DNS nie zna adresu części stron: sieć może je blokować");
     }
     if (m_lastRoundFailed && m_autoscrollCheck->isChecked()) {
         // Left on, it would ask for the same page again on every tick.
@@ -811,6 +881,7 @@ void SearchTab::finishSearchRoundIfDone()
         status += QLatin1Char(' ') + tr("Autoscroll zatrzymany.");
     }
     emit statusMessage(status);
+    updateEmptyNotice();
 
     requestVisibleThumbnails();
 
@@ -843,10 +914,19 @@ void SearchTab::onSearchReplyFinished(QNetworkReply *reply, QSharedPointer<ISour
                 || reply->error() == QNetworkReply::OperationCanceledError);
         // Log stays English regardless of UI language; only the status bar isn't.
         const QString reason = failureText(reply, httpStatus);
+        const bool unresolved = reply->error() == QNetworkReply::HostNotFoundError;
         const QString logReason = timedOut
             ? QStringLiteral("timed out after %1s").arg(kSearchTimeoutMs / 1000)
+            : unresolved
+            ? QStringLiteral("host %1 not found (DNS) - the network or ISP may be blocking this site")
+                  .arg(reply->url().host())
             : reason;
-        NetworkLog::instance().log(QStringLiteral("  -> ERROR [%1] (HTTP %2): %3").arg(source->name()).arg(httpStatus).arg(logReason));
+        // Status 0 is no status: the request never got an HTTP answer.
+        const QString answer = httpStatus > 0 ? QStringLiteral("HTTP %1").arg(httpStatus)
+                                              : QStringLiteral("no HTTP response");
+        NetworkLog::instance().log(QStringLiteral("  -> ERROR [%1] (%2): %3").arg(source->name(), answer, logReason));
+        if (unresolved)
+            m_roundUnresolved.append(source->name());
         // What the site said about it: e621 names the reason in the body.
         const QString snippet = QString::fromUtf8(reply->readAll().left(300)).simplified();
         if (!snippet.isEmpty())

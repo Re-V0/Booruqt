@@ -61,6 +61,8 @@ public:
     enum class Failure {
         None,
         InvalidUrl,
+        // The host name did not resolve (DNS): host names it.
+        HostNotFound,
         // The front page was a bot protection page; blocker names it.
         Blocked,
         // An engine answered, but asked for an API key or a login.
@@ -80,6 +82,8 @@ public:
         int postCount = 0;
         Failure failure = Failure::None;
         QString blocker;
+        // For HostNotFound: the name that did not resolve.
+        QString host;
         // For NeedsCredentials: the engine that asked.
         QString credentialsFlavor;
     };
@@ -121,6 +125,8 @@ signals:
 private:
     void startCandidate();
     void onFrontPageFinished(QNetworkReply *reply);
+    // Ends the detection when the host name did not resolve.
+    bool finishIfUnresolved(QNetworkReply *reply);
     void probeNext();
     void sendProbe(QNetworkRequest request, const QString &flavor);
     void sendProbeNow(QNetworkRequest request, const QString &flavor);

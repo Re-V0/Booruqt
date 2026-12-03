@@ -212,6 +212,11 @@
         <source>Strona odpowiada, że dostaje za dużo zapytań (HTTP 429). Odczekaj minutę i testuj ponownie.</source>
         <translation>Сайт сообщает, что получает слишком много запросов (HTTP 429). Подождите минуту и проверьте снова.</translation>
     </message>
+    <message>
+        <location filename="../src/AddSourceDialog.cpp" line="333"/>
+        <source>Nie znaleziono adresu %1 (DNS). Sprawdź pisownię. Jeśli jest poprawna, sieć, dostawca internetu lub kraj może blokować tę stronę - pomaga inny serwer DNS (np. 1.1.1.1) albo VPN.</source>
+        <translation>Адрес %1 не найден (DNS). Проверьте написание. Если оно верное, сайт может блокировать ваша сеть, интернет-провайдер или страна - помогает другой DNS-сервер (например, 1.1.1.1) или VPN.</translation>
+    </message>
 </context>
 <context>
     <name>DetailsPanel</name>
@@ -723,6 +728,66 @@ Nie - pliki zostaną w starym miejscu i będą widoczne tylko w &quot;(wszystkie
         <source>Ta lokalizacja jest poza dozwolonym zakresem dostępu.</source>
         <translation>Это расположение находится за пределами разрешённой области доступа.</translation>
     </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1159"/>
+        <source>Edytuj tagi...</source>
+        <translation>Изменить теги...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne tagi (%1)</source>
+        <translation>Вернуть исходные теги (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1206"/>
+        <source>Tego pliku nie ma już w bibliotece.</source>
+        <translation>Этого файла больше нет в библиотеке.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1212"/>
+        <source>Edytuj tagi - %1</source>
+        <translation>Изменить теги - %1</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1216"/>
+        <source>Tagi oddzielone spacjami (podkreślnik łączy słowa jednego tagu):</source>
+        <translation>Теги через пробел (подчёркивание соединяет слова одного тега):</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1227"/>
+        <source>(brak)</source>
+        <translation>(нет)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1230"/>
+        <source>Oryginalne tagi:</source>
+        <translation>Исходные теги:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne</source>
+        <translation>Вернуть исходные</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1259"/>
+        <source>Nie udało się zapisać tagów.</source>
+        <translation>Не удалось сохранить теги.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1265"/>
+        <source>Zapisano tagi (%1). Oryginalne zostały zachowane.</source>
+        <translation>Теги сохранены (%1). Исходные сохранены тоже.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1266"/>
+        <source>Tagi są znów oryginalne (%1).</source>
+        <translation>Теги снова исходные (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1284"/>
+        <source>Przywrócono oryginalne tagi: %1.</source>
+        <translation>Исходные теги возвращены: %1.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -1174,6 +1239,51 @@ Nie - pliki zostaną w starym miejscu i będą widoczne tylko w &quot;(wszystkie
         <location filename="../src/SearchTab.cpp" line="966"/>
         <source>Dodano &quot;%1&quot; do czarnej listy.</source>
         <translation>Тег &quot;%1&quot; добавлен в чёрный список.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="77"/>
+        <source>nie znaleziono adresu %1 (DNS) - sieć lub dostawca internetu może blokować tę stronę</source>
+        <translation>адрес %1 не найден (DNS) - сеть или интернет-провайдер может блокировать этот сайт</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="876"/>
+        <source>- DNS nie zna adresu części stron: sieć może je blokować</source>
+        <translation>- DNS не знает адресов некоторых сайтов: сеть может их блокировать</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="654"/>
+        <source>Żadne z wybranych źródeł nie odpowiedziało.</source>
+        <translation>Ни один из выбранных источников не ответил.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="656"/>
+        <source>Wszystkie wyniki ukryła czarna lista (%1).</source>
+        <translation>Чёрный список скрыл все результаты (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="659"/>
+        <source>Brak kolejnych wyników: strona %1 jest już za ostatnią.</source>
+        <translation>Больше результатов нет: страница %1 уже за последней.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="661"/>
+        <source>Brak wyników dla tego wyszukiwania.</source>
+        <translation>По этому запросу ничего не найдено.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="665"/>
+        <source>Nie znaleziono adresu: %1. Zapytanie nie dotarło do tych stron, bo ich nazwy nie zamieniły się w adresy (DNS). Zwykle oznacza to blokadę w sieci, u dostawcy internetu lub w kraju - nie błąd strony ani programu. Pomaga inny serwer DNS (np. 1.1.1.1, także DNS przez HTTPS) albo VPN.</source>
+        <translation>Адрес не найден: %1. Запрос не дошёл до этих сайтов, потому что их имена не преобразовались в адреса (DNS). Обычно это блокировка в сети, у интернет-провайдера или в стране - а не ошибка сайта или программы. Помогает другой DNS-сервер (например, 1.1.1.1, также DNS через HTTPS) или VPN.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="677"/>
+        <source>Bez odpowiedzi: %1.</source>
+        <translation>Нет ответа: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="679"/>
+        <source>Szczegóły w logu sieciowym.</source>
+        <translation>Подробности в сетевом журнале.</translation>
     </message>
 </context>
 <context>

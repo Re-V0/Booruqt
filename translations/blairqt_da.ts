@@ -212,6 +212,11 @@
         <source>Strona odpowiada, że dostaje za dużo zapytań (HTTP 429). Odczekaj minutę i testuj ponownie.</source>
         <translation>Siden svarer, at den får for mange forespørgsler (HTTP 429). Vent et minut, og test igen.</translation>
     </message>
+    <message>
+        <location filename="../src/AddSourceDialog.cpp" line="333"/>
+        <source>Nie znaleziono adresu %1 (DNS). Sprawdź pisownię. Jeśli jest poprawna, sieć, dostawca internetu lub kraj może blokować tę stronę - pomaga inny serwer DNS (np. 1.1.1.1) albo VPN.</source>
+        <translation>Adressen på %1 blev ikke fundet (DNS). Tjek stavemåden. Hvis den er rigtig, blokerer dit netværk, din internetudbyder eller dit land måske siden - en anden DNS-server (f.eks. 1.1.1.1) eller en VPN hjælper.</translation>
+    </message>
 </context>
 <context>
     <name>DetailsPanel</name>
@@ -723,6 +728,66 @@ Nej - filerne bliver liggende og vises kun under &quot;(alle mapper)&quot;.</tra
         <source>Ta lokalizacja jest poza dozwolonym zakresem dostępu.</source>
         <translation>Denne placering er uden for det tilladte adgangsområde.</translation>
     </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1159"/>
+        <source>Edytuj tagi...</source>
+        <translation>Rediger tags...</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne tagi (%1)</source>
+        <translation>Gendan oprindelige tags (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1206"/>
+        <source>Tego pliku nie ma już w bibliotece.</source>
+        <translation>Denne fil er ikke længere i biblioteket.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1212"/>
+        <source>Edytuj tagi - %1</source>
+        <translation>Rediger tags - %1</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1216"/>
+        <source>Tagi oddzielone spacjami (podkreślnik łączy słowa jednego tagu):</source>
+        <translation>Tags adskilt af mellemrum (en understregning forbinder ordene i ét tag):</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1227"/>
+        <source>(brak)</source>
+        <translation>(ingen)</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1230"/>
+        <source>Oryginalne tagi:</source>
+        <translation>Oprindelige tags:</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1172"/>
+        <source>Przywróć oryginalne</source>
+        <translation>Gendan oprindelige</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1259"/>
+        <source>Nie udało się zapisać tagów.</source>
+        <translation>Tags kunne ikke gemmes.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1265"/>
+        <source>Zapisano tagi (%1). Oryginalne zostały zachowane.</source>
+        <translation>Tags gemt (%1). De oprindelige er bevaret.</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1266"/>
+        <source>Tagi są znów oryginalne (%1).</source>
+        <translation>Tags er de oprindelige igen (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/LibraryTab.cpp" line="1284"/>
+        <source>Przywrócono oryginalne tagi: %1.</source>
+        <translation>Oprindelige tags gendannet: %1.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -1174,6 +1239,51 @@ Nej - filerne bliver liggende og vises kun under &quot;(alle mapper)&quot;.</tra
         <location filename="../src/SearchTab.cpp" line="966"/>
         <source>Dodano &quot;%1&quot; do czarnej listy.</source>
         <translation>Tilføjede &quot;%1&quot; til bloklisten.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="77"/>
+        <source>nie znaleziono adresu %1 (DNS) - sieć lub dostawca internetu może blokować tę stronę</source>
+        <translation>adressen på %1 blev ikke fundet (DNS) - dit netværk eller din internetudbyder blokerer måske siden</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="876"/>
+        <source>- DNS nie zna adresu części stron: sieć może je blokować</source>
+        <translation>- DNS kender ingen adresse for nogle sider: netværket blokerer dem måske</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="654"/>
+        <source>Żadne z wybranych źródeł nie odpowiedziało.</source>
+        <translation>Ingen af de valgte kilder svarede.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="656"/>
+        <source>Wszystkie wyniki ukryła czarna lista (%1).</source>
+        <translation>Sortlisten skjulte alle resultater (%1).</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="659"/>
+        <source>Brak kolejnych wyników: strona %1 jest już za ostatnią.</source>
+        <translation>Ikke flere resultater: side %1 ligger efter den sidste.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="661"/>
+        <source>Brak wyników dla tego wyszukiwania.</source>
+        <translation>Ingen resultater for denne søgning.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="665"/>
+        <source>Nie znaleziono adresu: %1. Zapytanie nie dotarło do tych stron, bo ich nazwy nie zamieniły się w adresy (DNS). Zwykle oznacza to blokadę w sieci, u dostawcy internetu lub w kraju - nie błąd strony ani programu. Pomaga inny serwer DNS (np. 1.1.1.1, także DNS przez HTTPS) albo VPN.</source>
+        <translation>Adressen blev ikke fundet: %1. Forespørgslen nåede aldrig disse sider, fordi deres navne ikke blev omsat til adresser (DNS). Det betyder som regel en blokering på netværket, hos internetudbyderen eller i landet - ikke en fejl på siden eller i programmet. En anden DNS-server (f.eks. 1.1.1.1, også DNS over HTTPS) eller en VPN hjælper.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="677"/>
+        <source>Bez odpowiedzi: %1.</source>
+        <translation>Intet svar: %1.</translation>
+    </message>
+    <message>
+        <location filename="../src/SearchTab.cpp" line="679"/>
+        <source>Szczegóły w logu sieciowym.</source>
+        <translation>Detaljer i netværksloggen.</translation>
     </message>
 </context>
 <context>
