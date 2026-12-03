@@ -3143,16 +3143,18 @@ void testDownloadDirChange()
     add(oldDir + QStringLiteral("/sub/b.png"), oldDir + QStringLiteral("/sub/b.png"), QStringLiteral("2"));
     add(oldDir + QStringLiteral("/c.png"), oldDir + QStringLiteral("/c.png"), QStringLiteral("3"));
 
+    // a and b moved in a file manager while the program was closed; c left
+    // behind. (Moved with the tab open, a thumbnail being read could keep
+    // the file open, which Windows does not let a rename past.)
+    check("files moved by hand", QFile::rename(oldDir + QStringLiteral("/a.png"), handDir + QStringLiteral("/a.png"))
+              && QFile::rename(oldDir + QStringLiteral("/sub/b.png"), handDir + QStringLiteral("/sub/b.png")));
+
     LibraryTab tab(&db, &downloads);
     auto *status = tab.findChild<QLabel *>(QStringLiteral("libraryStatusLabel"));
     tab.resize(900, 700);
     tab.show();
     tab.refreshLibraryFolderTreeRoot();
     tab.start();
-
-    // a and b moved in a file manager; c left behind.
-    QFile::rename(oldDir + QStringLiteral("/a.png"), handDir + QStringLiteral("/a.png"));
-    QFile::rename(oldDir + QStringLiteral("/sub/b.png"), handDir + QStringLiteral("/sub/b.png"));
     QString question;
     {
         ModalScript script({answerBox(QMessageBox::No, &question)});

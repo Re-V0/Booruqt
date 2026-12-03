@@ -60,6 +60,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStringListModel>
+#include <QThread>
 #include <QTimer>
 #include <QTreeView>
 #include <QUrl>
@@ -89,7 +90,7 @@ QString expandedPath(const QString &typed)
 }
 
 // rename() fails across filesystems; falls back to copy + remove.
-bool moveFile(const QString &from, const QString &to)
+bool moveFileOnce(const QString &from, const QString &to)
 {
     if (QFile::rename(from, to))
         return true;
@@ -98,6 +99,23 @@ bool moveFile(const QString &from, const QString &to)
     if (QFile::remove(from))
         return true;
     QFile::remove(to);
+    return false;
+}
+
+// Windows refuses to move a file another thread or program has open for
+// that moment - this tab decoding its thumbnail, an antivirus scan - so a
+// failed move is tried again a few times before the file counts as skipped.
+bool moveFile(const QString &from, const QString &to)
+{
+    constexpr int kAttempts = 5;
+    for (int attempt = 0; attempt < kAttempts; ++attempt) {
+        if (attempt > 0)
+            QThread::msleep(100);
+        if (moveFileOnce(from, to))
+            return true;
+        if (!QFile::exists(from))
+            return false; // nothing to wait for
+    }
     return false;
 }
 
