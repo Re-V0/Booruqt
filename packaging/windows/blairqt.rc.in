@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// Resources of blairqt.exe: its icon (Explorer, the taskbar, the title bar;
+// Qt takes IDI_ICON1 for its windows) and the details Explorer shows under
+// Properties. CMake fills in the version and the icon's path.
+
+#include <winver.h>
+
+IDI_ICON1 ICON "@BLAIRQT_ICON_PATH@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @BLAIRQT_VERSION_COMMAS@
+PRODUCTVERSION  @BLAIRQT_VERSION_COMMAS@
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "re-v0"
+            VALUE "FileDescription",  "B.LAIR_QT"
+            VALUE "FileVersion",      "@PROJECT_VERSION@"
+            VALUE "InternalName",     "blairqt"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 re-v0. MPL-2.0"
+            VALUE "OriginalFilename", "blairqt.exe"
+            VALUE "ProductName",      "B.LAIR_QT"
+            VALUE "ProductVersion",   "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

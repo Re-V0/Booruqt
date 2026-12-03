@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(blairqt VERSION 1.2.5 LANGUAGES CXX)
+project(blairqt VERSION 1.2.6 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -104,6 +104,18 @@ include(GNUInstallDirs)
 if(WIN32)
     # A GUI program: no console window opens next to it.
     set_target_properties(blairqt PROPERTIES WIN32_EXECUTABLE ON)
+    # The icon of blairqt.exe and its details in Explorer. The .ico comes
+    # from blairqt.svg through tools/make-windows-icon.sh.
+    set(BLAIRQT_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/resources/blairqt.ico")
+    set(BLAIRQT_VERSION_PARTS ${PROJECT_VERSION_MAJOR} ${PROJECT_VERSION_MINOR} ${PROJECT_VERSION_PATCH})
+    if(PROJECT_VERSION_TWEAK STREQUAL "")
+        list(APPEND BLAIRQT_VERSION_PARTS 0)
+    else()
+        list(APPEND BLAIRQT_VERSION_PARTS ${PROJECT_VERSION_TWEAK})
+    endif()
+    list(JOIN BLAIRQT_VERSION_PARTS "," BLAIRQT_VERSION_COMMAS)
+    configure_file(packaging/windows/blairqt.rc.in "${CMAKE_CURRENT_BINARY_DIR}/blairqt.rc" @ONLY)
+    target_sources(blairqt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/blairqt.rc")
     install(TARGETS blairqt RUNTIME DESTINATION .)
     set(BLAIRQT_INSTALL_DATA_DIR .)
 elseif(APPLE)
