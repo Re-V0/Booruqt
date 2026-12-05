@@ -100,8 +100,8 @@ Gentoo — drop the ebuild into a local overlay:
 
 ```bash
 mkdir -p /var/db/repos/local/media-gfx/blairqt
-cp blairqt-1.2.7.ebuild /var/db/repos/local/media-gfx/blairqt/
-ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.7.ebuild manifest
+cp blairqt-1.2.8.ebuild /var/db/repos/local/media-gfx/blairqt/
+ebuild /var/db/repos/local/media-gfx/blairqt/blairqt-1.2.8.ebuild manifest
 emerge -av media-gfx/blairqt
 ```
 
@@ -258,7 +258,7 @@ repository instead.
 
 Themes are JSON over `QPalette`; 20 curated ones ship with the app and the
 system default is one click away. Interface languages: Polish, English,
-German, Danish, Russian, following the system language when it is one of
+German, Danish, Russian, Simplified Chinese, Japanese, following the system language when it is one of
 those. Window and dock layout survive a restart.
 
 ## Safety

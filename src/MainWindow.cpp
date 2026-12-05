@@ -6,6 +6,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "MainWindow.h"
+#include "Languages.h"
 #include "AnimatedThumbnails.h"
 #include "DetailsPanel.h"
 #include "DownloadManager.h"
@@ -209,14 +210,7 @@ void MainWindow::buildUi()
 
 QString MainWindow::defaultLanguageCode()
 {
-    const QStringList supported = {QStringLiteral("pl"), QStringLiteral("en"), QStringLiteral("de"),
-                                   QStringLiteral("da"), QStringLiteral("ru")};
-    for (const QString &name : QLocale::system().uiLanguages()) {
-        const QString code = name.left(2).toLower();
-        if (supported.contains(code))
-            return code;
-    }
-    return QStringLiteral("en");
+    return ::languageForUiLanguages(QLocale::system().uiLanguages());
 }
 
 void MainWindow::buildLanguageMenu(QMenu *settingsMenu)
@@ -229,13 +223,7 @@ void MainWindow::buildLanguageMenu(QMenu *settingsMenu)
     const QSettings settings;
     const QString currentLang = settings.value(QStringLiteral("language"), MainWindow::defaultLanguageCode()).toString();
 
-    const QList<QPair<QString, QString>> languages = {
-        {QStringLiteral("pl"), QStringLiteral("Polski")},
-        {QStringLiteral("en"), QStringLiteral("English")},
-        {QStringLiteral("de"), QStringLiteral("Deutsch")},
-        {QStringLiteral("da"), QStringLiteral("Dansk")},
-        {QStringLiteral("ru"), QStringLiteral("Русский")},
-    };
+    const QList<QPair<QString, QString>> languages = interfaceLanguages();
 
     for (const auto &[code, label] : languages) {
         QAction *action = languageMenu->addAction(label);

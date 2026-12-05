@@ -36,6 +36,9 @@
 #include "GalleryModel.h"
 #include "GalleryView.h"
 #include "SearchTab.h"
+#include "Languages.h"
+
+#include <QTranslator>
 #include "LibraryTab.h"
 #include "LibraryImport.h"
 #include "FolderAccessGuard.h"
@@ -150,6 +153,76 @@ void testHtmlEntities()
           QString::fromUcs4(&grinning, 1));
     equal("lone surrogate rejected", decodeHtmlEntities(QStringLiteral("&#55357;")),
           QStringLiteral("&#55357;"));
+}
+
+void testLanguages()
+{
+    begin("Interface languages");
+
+    const auto pick = [](const QStringList &ui) { return languageForUiLanguages(ui); };
+    equal("Simplified Chinese (zh-Hans-CN)", pick({QStringLiteral("zh-Hans-CN")}), QStringLiteral("zh_CN"));
+    equal("Simplified Chinese (zh-CN)", pick({QStringLiteral("zh-CN")}), QStringLiteral("zh_CN"));
+    equal("Simplified Chinese (zh_CN)", pick({QStringLiteral("zh_CN")}), QStringLiteral("zh_CN"));
+    equal("Simplified Chinese (zh-SG)", pick({QStringLiteral("zh-SG")}), QStringLiteral("zh_CN"));
+    equal("plain zh", pick({QStringLiteral("zh")}), QStringLiteral("zh_CN"));
+    equal("Traditional Chinese falls through to the next language",
+          pick({QStringLiteral("zh-Hant-TW"), QStringLiteral("ja-JP")}), QStringLiteral("ja"));
+    equal("zh-TW alone is English", pick({QStringLiteral("zh-TW")}), QStringLiteral("en"));
+    equal("zh-HK alone is English", pick({QStringLiteral("zh-HK")}), QStringLiteral("en"));
+    equal("zh-Hant-MO alone is English", pick({QStringLiteral("zh-Hant-MO")}), QStringLiteral("en"));
+    equal("Japanese (ja-JP)", pick({QStringLiteral("ja-JP")}), QStringLiteral("ja"));
+    equal("Japanese (ja)", pick({QStringLiteral("ja")}), QStringLiteral("ja"));
+    equal("Polish", pick({QStringLiteral("pl-PL")}), QStringLiteral("pl"));
+    equal("an untranslated first choice yields the next", pick({QStringLiteral("fr-FR"), QStringLiteral("de-DE")}),
+          QStringLiteral("de"));
+    equal("nothing translated is English", pick({QStringLiteral("fr"), QStringLiteral("ko-KR")}), QStringLiteral("en"));
+    equal("no languages at all is English", pick({}), QStringLiteral("en"));
+
+    // Every language in the menu but the source one has a file, and it works.
+    struct Sample { const char *context; const char *source; };
+    const Sample samples[] = {
+        {"MainWindow", "Ustawienia"},
+        {"LibraryTab", "Edytuj tagi..."},
+        {"SearchTab", "Żadne z wybranych źródeł nie odpowiedziało."},
+        {"AddSourceDialog", "Dodaj własne booru"},
+    };
+    const QHash<QString, QString> settingsWord = {
+        {QStringLiteral("en"), QStringLiteral("Settings")}, {QStringLiteral("zh_CN"), QStringLiteral("设置")},
+        {QStringLiteral("ja"), QStringLiteral("設定")},
+    };
+    for (const auto &language : interfaceLanguages()) {
+        const QString code = language.first;
+        if (code == QStringLiteral("pl"))
+            continue;
+        const QString qm = findAppFile(QStringLiteral("translations/blairqt_%1.qm").arg(code));
+        QTranslator translator;
+        const bool loaded = translator.load(qm);
+        check(qPrintable(QStringLiteral("%1: the translation loads").arg(code)), loaded, qm);
+        int translated = 0;
+        for (const Sample &sample : samples) {
+            const QString text = translator.translate(sample.context, sample.source);
+            if (!text.isEmpty() && text != QString::fromUtf8(sample.source))
+                ++translated;
+        }
+        check(qPrintable(QStringLiteral("%1: old and new strings are translated").arg(code)),
+              translated == int(std::size(samples)), QString::number(translated));
+        if (settingsWord.contains(code))
+            equal(qPrintable(QStringLiteral("%1: \"Settings\"").arg(code)),
+                  translator.translate("MainWindow", "Ustawienia"), settingsWord.value(code));
+    }
+    check("the menu names every language in its own script",
+          interfaceLanguages().size() == 7 && interfaceLanguages().at(5).second == QStringLiteral("简体中文")
+              && interfaceLanguages().at(6).second == QStringLiteral("日本語"));
+
+    // Placeholders survive translation: a missing %2 would show a raw "%2".
+    for (const QString &code : {QStringLiteral("zh_CN"), QStringLiteral("ja")}) {
+        QTranslator translator;
+        translator.load(findAppFile(QStringLiteral("translations/blairqt_%1.qm").arg(code)));
+        const QString status = translator.translate("SearchTab", "%1: %2 wyników w widoku (strona %3, +%4)");
+        check(qPrintable(QStringLiteral("%1: placeholders kept").arg(code)),
+              status.contains(QStringLiteral("%1")) && status.contains(QStringLiteral("%2"))
+                  && status.contains(QStringLiteral("%3")) && status.contains(QStringLiteral("%4")), status);
+    }
 }
 
 void testAppFiles()
@@ -3991,6 +4064,7 @@ int main(int argc, char **argv)
 
     testHtmlEntities();
     testAppFiles();
+    testLanguages();
     testSupportPrompt();
     testNetworkLogRedaction();
     testBlacklist();

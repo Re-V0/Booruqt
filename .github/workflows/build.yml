@@ -282,6 +282,7 @@ jobs:
             'blairqt.exe', 'README.txt', 'vc_redist.x64.exe', 'plugin_runner.py', 'tools\html_scrape_bridge.py',
             'translations\blairqt_en.qm', 'translations\blairqt_de.qm',
             'translations\blairqt_da.qm', 'translations\blairqt_ru.qm',
+            'translations\blairqt_zh_CN.qm', 'translations\blairqt_ja.qm',
             'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'Qt6Sql.dll',
             'Qt6Multimedia.dll', 'Qt6MultimediaWidgets.dll', 'multimedia\ffmpegmediaplugin.dll',
             'platforms\qwindows.dll', 'sqldrivers\qsqlite.dll', 'tls\qschannelbackend.dll',

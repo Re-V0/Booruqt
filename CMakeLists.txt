@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(blairqt VERSION 1.2.7 LANGUAGES CXX)
+project(blairqt VERSION 1.2.8 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,7 @@ add_executable(blairqt
     src/Post.h
     src/Paging.h
     src/AppInfo.h
+    src/Languages.h
     src/HtmlEntities.h
     src/Blacklist.h
     src/Blacklist.cpp
@@ -181,6 +182,8 @@ set(BLAIRQT_TS_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/translations/blairqt_de.ts
     ${CMAKE_CURRENT_SOURCE_DIR}/translations/blairqt_da.ts
     ${CMAKE_CURRENT_SOURCE_DIR}/translations/blairqt_ru.ts
+    ${CMAKE_CURRENT_SOURCE_DIR}/translations/blairqt_zh_CN.ts
+    ${CMAKE_CURRENT_SOURCE_DIR}/translations/blairqt_ja.ts
 )
 
 target_compile_definitions(blairqt PRIVATE BLAIRQT_VERSION="${PROJECT_VERSION}")
